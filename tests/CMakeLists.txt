@@ -53,7 +53,26 @@ function(add_unit_test name)
   add_test(NAME ${name} COMMAND ${name})
 endfunction()
 
-# H1: búfer circular y secuencia de arranque.
+# H1: búfer circular.
 add_unit_test(test_byte_ring test_byte_ring.c ${APP_SRC}/lib/byte_ring.c)
-# test_rooms cubre rooms y boot_sequence; en H1 solo existe boot_sequence.
-add_unit_test(test_rooms     test_rooms.c     ${APP_SRC}/app/boot_sequence.c)
+
+# H2: lógica de la aplicación (REQ-001-02..10, NFR-001-2/-4/-5).
+set(CMD_SRC
+  ${APP_SRC}/app/command.c
+  ${APP_SRC}/app/text_norm.c
+  ${APP_SRC}/app/rooms.c)
+set(HOUSE_SRC ${APP_SRC}/app/house.c ${CMD_SRC})
+
+# test_rooms cubre rooms (REQ-001-02/-03) y boot_sequence (REQ-001-08).
+add_unit_test(test_rooms       test_rooms.c       ${APP_SRC}/app/boot_sequence.c ${APP_SRC}/app/rooms.c)
+add_unit_test(test_text_norm   test_text_norm.c   ${APP_SRC}/app/text_norm.c)
+add_unit_test(test_line_reader test_line_reader.c ${APP_SRC}/app/line_reader.c)
+add_unit_test(test_command     test_command.c     ${CMD_SRC})
+
+# La máquina de estados se prueba con los dos periodos que se compilan para la
+# placa: 1000 ms (casa_inteligente.elf) y 100 ms (casa_inteligente_fast.elf).
+# EXPECTED_TICK_MS deja que el test compruebe que la macro llegó de verdad.
+add_unit_test(test_house         test_house.c ${HOUSE_SRC})
+target_compile_definitions(test_house PRIVATE EXPECTED_TICK_MS=1000U)
+add_unit_test(test_house_tick100 test_house.c ${HOUSE_SRC})
+target_compile_definitions(test_house_tick100 PRIVATE HOUSE_TICK_MS=100U EXPECTED_TICK_MS=100U)
