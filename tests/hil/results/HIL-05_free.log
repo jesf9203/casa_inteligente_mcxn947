@@ -1,0 +1,156 @@
+# hil_console.py --port COM6 --log tests/hil/results/HIL-05_free.log send-hex 66 72 65 65 0d --expect err sin ocupacion  port=COM6 baud=115200  host=2026-12-18 15:41:03
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.331726] >> free\x0d
+[  0.334781] << err sin ocupacion
+    +3.1 ms  err sin ocupacion
+latencia de la primera respuesta (host, incluye USB/VCOM): 3.1 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-05_free.log send-hex 6f 63 75 70 61 64 6f 20 63 6f 6d 65 64 6f 72 0d --listen 31.5  port=COM6 baud=115200  host=2026-12-18 15:41:26
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.344481] >> ocupado comedor\x0d
+[  0.347663] << ok comedor
+[  1.346625] << cuenta 1
+[  2.346605] << cuenta 2
+[  3.345682] << cuenta 3
+[  4.345622] << cuenta 4
+[  5.345525] << cuenta 5
+[  6.345472] << cuenta 6
+[  7.345453] << cuenta 7
+[  8.344427] << cuenta 8
+[  9.344381] << cuenta 9
+[ 10.344375] << cuenta 10
+[ 11.344323] << cuenta 11
+[ 12.344254] << cuenta 12
+[ 13.343341] << cuenta 13
+[ 14.343267] << cuenta 14
+[ 15.343225] << cuenta 15
+[ 16.343171] << cuenta 16
+[ 17.342178] << cuenta 17
+[ 18.342103] << cuenta 18
+[ 19.342073] << cuenta 19
+[ 20.341137] << cuenta 20
+[ 21.341038] << cuenta 21
+[ 22.341027] << cuenta 22
+[ 23.340955] << cuenta 23
+[ 24.339950] << cuenta 24
+[ 25.339898] << cuenta 25
+[ 26.339878] << cuenta 26
+[ 27.338884] << cuenta 27
+[ 28.338841] << cuenta 28
+[ 29.338823] << cuenta 29
+[ 30.338777] << cuenta 30
+[ 30.338856] << listo
+    +3.2 ms  ok comedor
+    +1002.1 ms  cuenta 1
+    +2002.1 ms  cuenta 2
+    +3001.2 ms  cuenta 3
+    +4001.1 ms  cuenta 4
+    +5001.0 ms  cuenta 5
+    +6001.0 ms  cuenta 6
+    +7001.0 ms  cuenta 7
+    +7999.9 ms  cuenta 8
+    +8999.9 ms  cuenta 9
+    +9999.9 ms  cuenta 10
+    +10999.8 ms  cuenta 11
+    +11999.8 ms  cuenta 12
+    +12998.9 ms  cuenta 13
+    +13998.8 ms  cuenta 14
+    +14998.7 ms  cuenta 15
+    +15998.7 ms  cuenta 16
+    +16997.7 ms  cuenta 17
+    +17997.6 ms  cuenta 18
+    +18997.6 ms  cuenta 19
+    +19996.7 ms  cuenta 20
+    +20996.6 ms  cuenta 21
+    +21996.5 ms  cuenta 22
+    +22996.5 ms  cuenta 23
+    +23995.5 ms  cuenta 24
+    +24995.4 ms  cuenta 25
+    +25995.4 ms  cuenta 26
+    +26994.4 ms  cuenta 27
+    +27994.4 ms  cuenta 28
+    +28994.3 ms  cuenta 29
+    +29994.3 ms  cuenta 30
+    +29994.4 ms  listo
+# hil_console.py --port COM6 --log tests/hil/results/HIL-05_free.log send-hex 66 72 65 65 20 63 6f 63 69 6e 61 0d --expect err uso: free  port=COM6 baud=115200  host=2026-12-18 15:41:58
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.314092] >> free cocina\x0d
+[  0.317224] << err uso: free
+    +3.1 ms  err uso: free
+latencia de la primera respuesta (host, incluye USB/VCOM): 3.1 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-05_free.log send-hex 66 72 65 65 0d --expect Liberado  port=COM6 baud=115200  host=2026-12-18 15:42:00
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.345138] >> free\x0d
+[  0.347330] << Liberado
+    +2.2 ms  Liberado
+latencia de la primera respuesta (host, incluye USB/VCOM): 2.2 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-05_free.log send-hex 66 72 65 65 0d --expect err sin ocupacion  port=COM6 baud=115200  host=2026-12-18 15:42:01
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.300881] >> free\x0d
+[  0.303307] << err sin ocupacion
+    +2.4 ms  err sin ocupacion
+latencia de la primera respuesta (host, incluye USB/VCOM): 2.4 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-05_free.log send-hex 6f 63 75 70 61 64 6f 20 63 6f 63 69 6e 61 0d --listen 12.3  port=COM6 baud=115200  host=2026-12-18 15:42:02
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.320520] >> ocupado cocina\x0d
+[  0.323091] << ok cocina
+[  1.322973] << cuenta 1
+[  2.322058] << cuenta 2
+[  3.321975] << cuenta 3
+[  4.321895] << cuenta 4
+[  5.321888] << cuenta 5
+[  6.320844] << cuenta 6
+[  7.320778] << cuenta 7
+[  8.320767] << cuenta 8
+[  9.320700] << cuenta 9
+[ 10.319750] << cuenta 10
+[ 11.319726] << cuenta 11
+[ 12.319645] << cuenta 12
+    +2.6 ms  ok cocina
+    +1002.5 ms  cuenta 1
+    +2001.5 ms  cuenta 2
+    +3001.5 ms  cuenta 3
+    +4001.4 ms  cuenta 4
+    +5001.4 ms  cuenta 5
+    +6000.3 ms  cuenta 6
+    +7000.3 ms  cuenta 7
+    +8000.2 ms  cuenta 8
+    +9000.2 ms  cuenta 9
+    +9999.2 ms  cuenta 10
+    +10999.2 ms  cuenta 11
+    +11999.1 ms  cuenta 12
+# hil_console.py --port COM6 --log tests/hil/results/HIL-05_free.log send-hex 66 72 65 65 0d --no-drain --listen 35 --expect Liberado  port=COM6 baud=115200  host=2026-12-18 15:42:15
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.000112] >> free\x0d
+[  0.001914] << Liberado
+    +1.8 ms  Liberado
+latencia de la primera respuesta (host, incluye USB/VCOM): 1.8 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-05_free.log send-hex 6f 63 75 70 61 64 6f 20 73 61 6c 61 0d --listen 1.3 --expect ok sala --expect cuenta 1  port=COM6 baud=115200  host=2026-12-18 15:42:50
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.313086] >> ocupado sala\x0d
+[  0.315718] << ok sala
+[  1.314608] << cuenta 1
+    +2.6 ms  ok sala
+    +1001.5 ms  cuenta 1
+latencia de la primera respuesta (host, incluye USB/VCOM): 2.6 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-05_free.log send-hex 66 72 65 65 20 63 6f 63 69 6e 61 0d --ignore-cuenta --expect Error bloque inminente  port=COM6 baud=115200  host=2026-12-18 15:42:52
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.322879] >> free cocina\x0d
+[  0.326625] << Error bloque inminente
+[  0.563605] << cuenta 2
+    +3.7 ms  Error bloque inminente
+    +240.7 ms  cuenta 2
+latencia de la primera respuesta (host, incluye USB/VCOM): 3.7 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-05_free.log send-hex 66 72 65 65 0d --ignore-cuenta --expect Liberado  port=COM6 baud=115200  host=2026-12-18 15:42:54
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.311622] >> free\x0d
+[  0.313478] << Liberado
+    +1.9 ms  Liberado
+latencia de la primera respuesta (host, incluye USB/VCOM): 1.9 ms
+RESULTADO send-hex: OK

@@ -1,0 +1,53 @@
+# hil_console.py --port COM6 --log results/HIL-06_paste.log paste 100 --open cocina  port=COM6 baud=115200  host=2026-12-18 15:39:09
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.344492] >> ocupado cocina\x0d
+[  0.347847] << ok cocina
+[  1.345923] << cuenta 1
+[  2.345823] << cuenta 2
+[  2.345919] >> aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\x0d   (100 x 'a' + CR en una sola escritura)
+[  2.357798] << Error bloque inminente
+[  3.345747] << cuenta 3
+respuestas 'Error bloque inminente': 1, 'err ...': 0
+latencia del primer 'Error bloque inminente' desde el fin del envio (host): 11.9 ms
+RESULTADO paste 100 (parte automatica): OK
+# hil_console.py --port COM6 --log results/HIL-06_paste.log paste 300 --in-window --after-listo ocupado sala --free-after  port=COM6 baud=115200  host=2026-12-18 15:39:13
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.310853] >> aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\x0d   (300 x 'a' + CR en una sola escritura)
+[  0.340913] << Error bloque inminente
+[  0.388996] << cuenta 4
+[  1.388869] << cuenta 5
+respuestas 'Error bloque inminente': 1, 'err ...': 0
+latencia del primer 'Error bloque inminente' desde el fin del envio (host): 30.1 ms
+[  2.388847] << cuenta 6
+[  3.387874] << cuenta 7
+[  4.387796] << cuenta 8
+[  5.387778] << cuenta 9
+[  6.386806] << cuenta 10
+[  7.386725] << cuenta 11
+[  8.386703] << cuenta 12
+[  9.386608] << cuenta 13
+[ 10.385596] << cuenta 14
+[ 11.385570] << cuenta 15
+[ 12.384607] << cuenta 16
+[ 13.384516] << cuenta 17
+[ 14.384514] << cuenta 18
+[ 15.384426] << cuenta 19
+[ 16.383412] << cuenta 20
+[ 17.383383] << cuenta 21
+[ 18.383351] << cuenta 22
+[ 19.382367] << cuenta 23
+[ 20.382347] << cuenta 24
+[ 21.382306] << cuenta 25
+[ 22.381327] << cuenta 26
+[ 23.381225] << cuenta 27
+[ 24.381184] << cuenta 28
+[ 25.381150] << cuenta 29
+[ 26.381092] << cuenta 30
+[ 26.381189] << listo
+[ 26.381215] >> ocupado sala\x0d
+[ 26.384127] << ok sala
+[ 27.383092] << cuenta 1
+'ocupado sala' aceptado tras listo: OK (latencia host 2.9 ms)
+[ 27.911925] >> free\x0d
+[ 27.914090] << Liberado
+RESULTADO paste 300 (parte automatica): OK

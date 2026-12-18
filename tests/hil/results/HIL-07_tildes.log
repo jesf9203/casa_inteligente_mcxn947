@@ -1,0 +1,35 @@
+# hil_console.py --port COM6 --log tests/hil/results/HIL-07_tildes.log send-hex 6f 63 75 70 61 64 6f 20 73 c3 a1 6c 61 0d --expect ok sala --listen 0.5  port=COM6 baud=115200  host=2026-12-18 15:41:21
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.300878] >> ocupado s\xc3\xa1la\x0d
+[  0.303995] << ok sala
+    +3.1 ms  ok sala
+latencia de la primera respuesta (host, incluye USB/VCOM): 3.1 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-07_tildes.log send-hex 66 72 c3 a9 c3 a9 0d --expect Liberado --ignore-cuenta  port=COM6 baud=115200  host=2026-12-18 15:41:22
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.328301] >> fr\xc3\xa9\xc3\xa9\x0d
+[  0.330147] << Liberado
+    +1.8 ms  Liberado
+latencia de la primera respuesta (host, incluye USB/VCOM): 1.8 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-07_tildes.log send-hex 4f 63 75 70 c3 a1 64 6f 20 43 4f 4d c3 89 44 4f 52 0d --expect ok comedor --listen 0.5  port=COM6 baud=115200  host=2026-12-18 15:41:23
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.341040] >> Ocup\xc3\xa1do COM\xc3\x89DOR\x0d
+[  0.344289] << ok comedor
+    +3.2 ms  ok comedor
+latencia de la primera respuesta (host, incluye USB/VCOM): 3.2 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-07_tildes.log send-hex 66 72 65 65 0d --expect Liberado --ignore-cuenta  port=COM6 baud=115200  host=2026-12-18 15:41:24
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.317871] >> free\x0d
+[  0.319709] << Liberado
+    +1.8 ms  Liberado
+latencia de la primera respuesta (host, incluye USB/VCOM): 1.8 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-07_tildes.log send-hex 6f 63 75 70 61 64 6f 20 73 61 6c e1 0d --expect err habitacion desconocida: sal\xe1  port=COM6 baud=115200  host=2026-12-18 15:41:25
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.331528] >> ocupado sal\xe1\x0d
+[  0.336206] << err habitacion desconocida: sal\xe1
+    +4.7 ms  err habitacion desconocida: sal\xe1
+latencia de la primera respuesta (host, incluye USB/VCOM): 4.7 ms
+RESULTADO send-hex: OK
