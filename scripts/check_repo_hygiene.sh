@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Chequeos de higiene del repo (CI-04 y CI-05 de DES-001).
+# Chequeos de higiene del repo (CI-04, CI-05 y CI-06 de DES-001).
 #
 #   scripts/check_repo_hygiene.sh [archivo.elf ...]
 #
@@ -10,6 +10,8 @@
 #       Los símbolos *_IRQHandler quedan excluidos de la revisión de nm: el
 #       startup de NXP (sin modificar) define TSI_*_IRQHandler en la tabla de
 #       vectores.
+# CI-06 (NFR-001-6, solo SysTick): sin EnableIRQ (incluye NVIC_EnableIRQ) ni
+#       TransferCreateHandle en src/ y board/.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -46,6 +48,15 @@ if [ -n "$tsi_src" ]; then
   echo "$tsi_src" >&2
 else
   echo "CI-05 OK: sin 'tsi' en src/, board/ ni CMakeLists.txt"
+fi
+
+# --- CI-06 -----------------------------------------------------------------
+irq_hits="$(git grep -n -I -E 'EnableIRQ|TransferCreateHandle' -- src board || true)"
+if [ -n "$irq_hits" ]; then
+  err "CI-06: EnableIRQ/TransferCreateHandle en src/ o board/ (la única IRQ es SysTick):"
+  echo "$irq_hits" >&2
+else
+  echo "CI-06 OK: sin EnableIRQ ni TransferCreateHandle en src/ ni board/"
 fi
 
 NM="${NM:-arm-none-eabi-nm}"
