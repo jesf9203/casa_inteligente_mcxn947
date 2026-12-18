@@ -1,9 +1,10 @@
 # FEAT-001: Casa inteligente: ocupación por UART con indicación en LED y bloqueo de 30 s
 
 > Estado: **Aprobado; en desarrollo** (H1 y H2 completados, H3 en curso). Las preguntas
-> PA-1 a PA-13 están respondidas por el usuario y las observaciones O-5, O-6 y O-10 del
-> diseño están aceptadas (ver "Registro de cambios y decisiones"). Quedan supuestos no
-> bloqueantes aceptados por defecto y revisables.
+> PA-1 a PA-14 están respondidas por el usuario y las observaciones O-5, O-6, O-8 y O-10
+> del diseño están resueltas (ver "Registro de cambios y decisiones"). S-11 a S-13 están
+> confirmados por el usuario; quedan supuestos no bloqueantes (S-2 a S-8) aceptados por
+> defecto y revisables.
 >
 > Diseño: [DES-001](../design/DES-001-casa-inteligente-ocupacion.md). Repositorio remoto:
 > https://github.com/jesf9203/casa_inteligente_mcxn947 (pre-release `v1.0.0-dev.2`).
@@ -20,6 +21,8 @@
 | 2026-12-18 | C-1 | Backlog: FEAT-001 pasa a "En desarrollo (H1 y H2 completados, H3 en curso)" con enlace a DES-001. | O-9 de DES-001 | `backlog.md` |
 | 2026-12-18 | C-2 | Se toma nota de la desviación de interfaz de H2 (campo `complete` en `line_reader_t`, ADR-10). No cambia ningún comportamiento observable ni requisito: ningún REQ se modifica. | O-11 de DES-001 | Ninguno (trazabilidad) |
 | 2026-12-18 | C-3 | Limpieza tras H1/H2: se retira la nota de ubicación provisional; S-9 y S-10 pasan a confirmados; R-4, R-5 y R-6 se cierran; R-1 y R-2 quedan mitigados por diseño; se añaden S-11 a S-13 (observaciones O-1, O-2 y O-7 del diseño) y la pregunta abierta PA-14 (licencia, O-8). | Revisión del PO | Supuestos y riesgos, Preguntas abiertas, DoD |
+| 2026-12-18 | D-4 | **Licencia del código propio**: BSD-3-Clause, coherente con los archivos NXP. `LICENSE` en la raíz del repo, titular jesf9203, año 2026, con una nota de que los archivos de terceros en `sdk/` conservan sus licencias (NXP BSD-3-Clause, Arm CMSIS Apache-2.0). Cierra PA-14. | PA-14 / O-8 de DES-001; elegido por el usuario | REQ-001-11, DoD |
+| 2026-12-18 | C-4 | S-11, S-12 y S-13 pasan de "revisables" a **confirmados por el usuario** ("Sí, confirma los tres supuestos"). No cambia ningún REQ. | Respuesta del usuario | Supuestos y riesgos |
 
 ## Petición original (cita textual)
 
@@ -73,6 +76,8 @@ y su propio build, tests y CI; la aplicación se escribe desde cero.
 | PA-11 | "Al ser proyecto nuevo deberas cargar los drivers de nxp startup, linker para el board y todo lo necesario para correr en la tarjeta" | REQ-001-11, Dependencias |
 | PA-12 | "Se cancela el contador y respondes Liberado" | REQ-001-09 |
 | PA-13 | "Free deberia solo funcionar si hay una ocupacion" | REQ-001-09 (mensaje de error: supuesto S-7) |
+| PA-14 | BSD-3-Clause (elección del usuario, 2026-12-18) | D-4, DoD |
+| S-11..S-13 | "Sí, confirma los tres supuestos" (2026-12-18) | Supuestos y riesgos (S-11, S-12, S-13), C-4 |
 
 ## Mapeo de habitaciones
 
@@ -470,17 +475,20 @@ Supuestos aceptados por defecto (no objetados por el usuario; revisables):
 - **S-10** (confirmado en H1): repo remoto en GitHub
   (https://github.com/jesf9203/casa_inteligente_mcxn947) con GitHub Actions, ramas
   `main`/`developer` protegidas y semantic-release (pre-release `v1.0.0-dev.2` publicado).
-- **S-11** (O-1 de DES-001): en `err comando desconocido: <x>` y
+Supuestos confirmados por el usuario el 2026-12-18 ("Sí, confirma los tres supuestos", C-4):
+
+- **S-11** (O-1 de DES-001; confirmado por el usuario): en `err comando desconocido: <x>` y
   `err habitacion desconocida: <x>` se repite la palabra normalizada truncada a 32 bytes. Una
   línea de más de 64 B es inválida aunque su exceso sean solo espacios (p. ej. `free` + 70
   espacios), y si sus primeros 64 B son blancos no hay respuesta, como con una línea vacía.
-- **S-12** (O-2 de DES-001): la placa **no** hace eco de lo tecleado; el operador activa el
-  eco local del terminal (se documenta en el README). Pedir eco sería un cambio de requisito.
-- **S-13** (O-7 de DES-001): por encima de NFR-001-4 (ráfagas mayores que la capacidad de la
-  UART), las respuestas pueden retrasarse por la contrapresión y, si el búfer RX de 256 B se
-  llena, se descartan bytes de entrada (la línea afectada queda inválida). Nunca se bloquea
-  el firmware ni se pierde una línea `cuenta`/`listo`. Comportamiento documentado, no un
-  defecto.
+- **S-12** (O-2 de DES-001; confirmado por el usuario): la placa **no** hace eco de lo
+  tecleado; el operador activa el eco local del terminal (se documenta en el README). Pedir
+  eco sería un cambio de requisito.
+- **S-13** (O-7 de DES-001; confirmado por el usuario): por encima de NFR-001-4 (ráfagas
+  mayores que la capacidad de la UART), las respuestas pueden retrasarse por la
+  contrapresión y, si el búfer RX de 256 B se llena, se descartan bytes de entrada (la línea
+  afectada queda inválida). Nunca se bloquea el firmware ni se pierde una línea
+  `cuenta`/`listo`. Comportamiento documentado, no un defecto.
 
 Riesgos:
 
@@ -507,15 +515,13 @@ usan los drivers NXP.)
 
 ## Preguntas abiertas
 
-Ninguna bloqueante. PA-1 a PA-13 respondidas (ver tabla de trazabilidad); O-5, O-6 y O-10
-del diseño resueltas con D-1, D-2 y D-3. Los supuestos S-3 a S-13 pueden revisarse sin
-bloquear el desarrollo.
+Ninguna. PA-1 a PA-14 respondidas (ver tabla de trazabilidad); O-5, O-6, O-8 y O-10 del
+diseño resueltas con D-1, D-2, D-4 y D-3. S-11 a S-13 confirmados por el usuario (C-4).
+Los supuestos S-2 a S-8 siguen aceptados por defecto y pueden revisarse sin bloquear el
+desarrollo.
 
-1. **PA-14 (licencia del código propio, O-8 de DES-001)**: la FEAT no fija la licencia del
-   código escrito para este repo y no hay `LICENSE` en la raíz; los archivos NXP conservan
-   BSD-3-Clause. No bloquea la release `v1.0.0`. **Recomendación por defecto**: BSD-3-Clause
-   para el código propio (coherente con los archivos NXP), en un `LICENSE` en la raíz; si el
-   repo va a ser privado y sin redistribución, puede quedar sin licencia explícita.
+- ~~PA-14 (licencia del código propio, O-8 de DES-001)~~: **cerrada** (2026-12-18). El
+  usuario eligió BSD-3-Clause; ver D-4.
 
 ## Definition of Done
 
@@ -539,4 +545,6 @@ bloquear el desarrollo.
       registrado frente a ± 100 ms para confirmar D-2 (HIL-001)
 - [ ] README del repo nuevo: cómo compilar, flashear, correr tests, versión del SDK NXP y
       protocolo de consola
+- [ ] `LICENSE` (BSD-3-Clause, D-4) presente en la raíz y mencionado en el README, incluida
+      la nota de que los archivos de terceros en `sdk/` conservan sus licencias
 - [ ] Sin warnings de compilación
