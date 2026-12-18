@@ -1,8 +1,9 @@
 /*
  * Unit tests de src/app/rooms y src/app/boot_sequence.
  *
- * Hito H1: solo existe boot_sequence (la tabla de la secuencia de arranque).
- * Los tests de rooms (REQ-001-03) se añaden aquí en H2.
+ * rooms (REQ-001-03, mapeo de la FEAT): cocina = rojo, sala = azul,
+ * comedor = verde; room_from_word compara byte a byte una palabra YA
+ * normalizada (REQ-001-02/-10: la normalización la hace text_norm).
  *
  * REQ-001-08 (criterio 1): rojo, luego verde, luego azul, cada color en
  * solitario entre 150 y 500 ms (S-4); después los tres apagados y el banner.
@@ -12,9 +13,11 @@
  * verifica en Renode (renode/tests/boot.robot).
  */
 #include <stdint.h>
+#include <string.h>
 
 #include "app/boot_sequence.h"
 #include "app/led_color.h"
+#include "app/rooms.h"
 #include "unity.h"
 
 #define S4_MIN_ON_MS        150U
@@ -83,6 +86,83 @@ static void test_REQ_001_01_boot_sequence_plus_banner_fits_in_3s(void)
         "REQ-001-01/-08: secuencia + banner + ready no caben en 3 s desde el reset");
 }
 
+/* ---------- rooms (H2) ---------- */
+
+static void test_REQ_001_03_room_led_mapping(void)
+{
+    TEST_ASSERT_EQUAL_INT_MESSAGE(LED_COLOR_RED, room_led(ROOM_COCINA),
+        "REQ-001-03: cocina -> LED rojo");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(LED_COLOR_BLUE, room_led(ROOM_SALA),
+        "REQ-001-03: sala -> LED azul");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(LED_COLOR_GREEN, room_led(ROOM_COMEDOR),
+        "REQ-001-03: comedor -> LED verde");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(LED_COLOR_COUNT, room_led(ROOM_NONE),
+        "REQ-001-03: ROOM_NONE -> LED_COLOR_COUNT (ningún LED)");
+}
+
+static void test_REQ_001_03_each_room_has_its_own_led(void)
+{
+    /* Una habitación a la vez: cada habitación se indica con un LED distinto. */
+    TEST_ASSERT_NOT_EQUAL(room_led(ROOM_COCINA), room_led(ROOM_SALA));
+    TEST_ASSERT_NOT_EQUAL(room_led(ROOM_COCINA), room_led(ROOM_COMEDOR));
+    TEST_ASSERT_NOT_EQUAL(room_led(ROOM_SALA), room_led(ROOM_COMEDOR));
+}
+
+static void test_REQ_001_02_room_names(void)
+{
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("cocina", room_name(ROOM_COCINA), "REQ-001-02: nombre de cocina");
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("sala", room_name(ROOM_SALA), "REQ-001-02: nombre de sala");
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("comedor", room_name(ROOM_COMEDOR), "REQ-001-02: nombre de comedor");
+    TEST_ASSERT_NOT_NULL_MESSAGE(room_name(ROOM_NONE), "room_name nunca devuelve NULL");
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("", room_name(ROOM_NONE), "ROOM_NONE -> \"\"");
+}
+
+static void test_REQ_001_02_room_from_word_exact(void)
+{
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_COCINA, room_from_word("cocina", 6U), "REQ-001-02: 'cocina'");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_SALA, room_from_word("sala", 4U), "REQ-001-02: 'sala'");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_COMEDOR, room_from_word("comedor", 7U), "REQ-001-02: 'comedor'");
+}
+
+static void test_REQ_001_02_room_from_word_round_trip(void)
+{
+    static const room_t rooms[] = { ROOM_COCINA, ROOM_SALA, ROOM_COMEDOR };
+    for (unsigned i = 0U; i < 3U; i++) {
+        const char *n = room_name(rooms[i]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(rooms[i], room_from_word(n, strlen(n)),
+            "REQ-001-02: room_from_word(room_name(r)) != r");
+    }
+}
+
+static void test_REQ_001_02_room_from_word_uses_len_not_nul(void)
+{
+    /* La palabra no está terminada en NUL: solo cuentan len bytes. */
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_COCINA, room_from_word("cocinaXYZ", 6U),
+        "REQ-001-02: room_from_word debe usar len, no buscar el NUL");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_NONE, room_from_word("sala", 3U),
+        "REQ-001-02: 'sal' (len 3) no es 'sala'");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_NONE, room_from_word("salas", 5U),
+        "REQ-001-02: 'salas' no es 'sala'");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_NONE, room_from_word("", 0U),
+        "REQ-001-02: palabra vacía -> ROOM_NONE");
+}
+
+static void test_REQ_001_02_room_from_word_rejects_unknown(void)
+{
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_NONE, room_from_word("garaje", 6U), "REQ-001-02: 'garaje'");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_NONE, room_from_word("coc", 3U), "REQ-001-02: prefijo 'coc'");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_NONE, room_from_word("comedo", 6U), "REQ-001-02: 'comedo'");
+}
+
+static void test_REQ_001_10_room_from_word_expects_normalized_input(void)
+{
+    /* Contrato: la palabra ya viene normalizada; la comparación es exacta. */
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_NONE, room_from_word("Cocina", 6U),
+        "REQ-001-10: room_from_word compara byte a byte (normaliza text_norm)");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(ROOM_NONE, room_from_word("s\xC3\xA1la", 5U),
+        "REQ-001-10: room_from_word no quita tildes (lo hace text_norm)");
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -90,5 +170,13 @@ int main(void)
     RUN_TEST(test_REQ_001_08_boot_step_constant_within_s4);
     RUN_TEST(test_REQ_001_08_boot_colors_are_distinct_and_valid);
     RUN_TEST(test_REQ_001_01_boot_sequence_plus_banner_fits_in_3s);
+    RUN_TEST(test_REQ_001_03_room_led_mapping);
+    RUN_TEST(test_REQ_001_03_each_room_has_its_own_led);
+    RUN_TEST(test_REQ_001_02_room_names);
+    RUN_TEST(test_REQ_001_02_room_from_word_exact);
+    RUN_TEST(test_REQ_001_02_room_from_word_round_trip);
+    RUN_TEST(test_REQ_001_02_room_from_word_uses_len_not_nul);
+    RUN_TEST(test_REQ_001_02_room_from_word_rejects_unknown);
+    RUN_TEST(test_REQ_001_10_room_from_word_expects_normalized_input);
     return UNITY_END();
 }
