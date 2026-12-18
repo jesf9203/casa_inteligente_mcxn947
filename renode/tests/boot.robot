@@ -10,7 +10,7 @@ Documentation       Arranque del firmware real (casa_inteligente.elf, HOUSE_TICK
 ...                 Todos los tiempos son virtuales: los testers pausan la emulación justo en el
 ...                 evento (pauseEmulation=true) y se lee el reloj virtual de la máquina.
 Library             Collections
-Resource            %{SIM_DIR}/renode/robot/frdm_mcxn947.resource
+Resource            common.resource
 Test Setup          Preparar Placa
 Test Teardown       Terminar Prueba
 Suite Teardown      Reset Emulation
@@ -19,93 +19,16 @@ Suite Teardown      Reset Emulation
 ${ELF}                  ${BUILD_DIR}${/}casa_inteligente.elf
 ${S4_MIN_ON}            0.150
 ${S4_MAX_ON}            0.500
-${BOOT_BUDGET}          3.0
-${BANNER_REGEX}         ^casa_inteligente v\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$
-${TOUCH_CHANNEL}        3
 ${SYSCON_AHBCLKCTRL3}   0x20C
 ${PORT1_PCR3}           0x8C
 
 *** Keywords ***
-Preparar Placa
-    Crear Placa    ${ELF}
-    ${red}=      Create LED Tester    sysbus.gpio0.led_red      defaultTimeout=1
-    ${green}=    Create LED Tester    sysbus.gpio0.led_green    defaultTimeout=1
-    ${blue}=     Create LED Tester    sysbus.gpio1.led_blue     defaultTimeout=1
-    Set Test Variable    ${RED}      ${red}
-    Set Test Variable    ${GREEN}    ${green}
-    Set Test Variable    ${BLUE}     ${blue}
-    Conectar Consola
-
-Tiempo Virtual
-    [Documentation]    Segundos virtuales desde el reset (la emulación debe estar en pausa).
-    ${info}=    Execute Command    machine GetTimeSourceInfo
-    ${t}=       Evaluate
-    ...    (lambda m: int(m.group(1))*3600 + int(m.group(2))*60 + float(m.group(3)))(re.search(r'Elapsed Virtual Time: (\\d+):(\\d+):(\\d+(?:\\.\\d+)?)', '''${info}'''))
-    ...    modules=re
-    RETURN    ${t}
-
-LED En Instante
-    [Documentation]    Espera (en tiempo virtual) a que el LED tome el estado y pausa justo ahí.
-    [Arguments]    ${tester}    ${state}    ${msg}    ${timeout}=1
-    ${ok}=    Run Keyword And Return Status
-    ...    Assert LED State    ${state}    timeout=${timeout}    testerId=${tester}    pauseEmulation=true
-    Should Be True    ${ok}    ${msg} (no ocurrió en ${timeout} s virtuales)
-    ${t}=    Tiempo Virtual
-    RETURN    ${t}
-
-Solo Encendido
-    [Documentation]    En el instante actual (emulación en pausa) solo ${on} está encendido.
-    [Arguments]    ${on}    ${color}
-    FOR    ${tester}    ${name}    IN    ${RED}    rojo    ${GREEN}    verde    ${BLUE}    azul
-        ${expected}=    Evaluate    ${tester} == ${on}
-        ${ok}=    Run Keyword And Return Status
-        ...    Assert LED State    ${expected}    timeout=0    testerId=${tester}
-        Run Keyword And Continue On Failure    Should Be True    ${ok}
-        ...    REQ-001-08: con ${color} encendido, el LED ${name} debía estar ${expected} (un color cada vez)
-    END
-
-Todos Apagados
-    [Arguments]    ${cuando}
-    FOR    ${tester}    ${name}    IN    ${RED}    rojo    ${GREEN}    verde    ${BLUE}    azul
-        ${ok}=    Run Keyword And Return Status
-        ...    Assert LED State    false    timeout=0    testerId=${tester}
-        Run Keyword And Continue On Failure    Should Be True    ${ok}
-        ...    REQ-001-08: el LED ${name} está encendido ${cuando}; deben estar los tres apagados
-    END
-
 Duracion En S4
     [Arguments]    ${color}    ${t_on}    ${t_off}
     ${d}=    Evaluate    ${t_off} - ${t_on}
     Should Be True    ${S4_MIN_ON} <= ${d} <= ${S4_MAX_ON}
     ...    REQ-001-08 (S-4): ${color} encendido ${d} s, debe estar entre ${S4_MIN_ON} y ${S4_MAX_ON} s
     Log    ${color}: encendido de ${t_on} s a ${t_off} s (${d} s)
-
-Leer Registro
-    [Documentation]    Lee un registro de 32 bits desde el monitor (no cuenta como acceso de la CPU).
-    [Arguments]    ${periph}    ${offset}
-    ${out}=    Execute Command    ${periph} ReadDoubleWord ${offset}
-    ${v}=      Evaluate    int('''${out}'''.strip(), 0)
-    RETURN    ${v}
-
-Pasar El Arranque
-    [Documentation]    Hasta "ready" (emulación en pausa en ese instante).
-    Wait For Line On Uart    ${BANNER_REGEX}    treatAsRegex=true    timeout=${BOOT_BUDGET}    pauseEmulation=true
-    Wait For Next Line On Uart    timeout=1    pauseEmulation=true
-
-Estado De Los LEDs
-    [Documentation]    "R", "G", "B" o su combinación (p. ej. "RG"); "" si están todos apagados.
-    ${r}=    Execute Command    sysbus.gpio0.led_red State
-    ${g}=    Execute Command    sysbus.gpio0.led_green State
-    ${b}=    Execute Command    sysbus.gpio1.led_blue State
-    ${s}=    Evaluate    ('R' if 'True' in $r else '') + ('G' if 'True' in $g else '') + ('B' if 'True' in $b else '')
-    RETURN    ${s}
-
-Mantener Apagado
-    [Documentation]    El LED está apagado ya y sigue apagado durante ${hold} s virtuales.
-    [Arguments]    ${tester}    ${name}    ${hold}    ${cuando}
-    ${ok}=    Run Keyword And Return Status
-    ...    Assert And Hold LED State    false    timeoutAssert=0    timeoutHold=${hold}    testerId=${tester}    pauseEmulation=true
-    Should Be True    ${ok}    REQ-001-08: el LED ${name} se encendió ${cuando} (debía seguir apagado ${hold} s)
 
 Esperar LEDs Inicializados
     [Documentation]    El modelo de LED del simulador arranca encendido (pin a 0 en reset, LED
