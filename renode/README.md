@@ -25,6 +25,15 @@ Se usan dos `.elf` del mismo build (DES-001, ADR-03):
 | Suite | ELF | Qué verifica |
 |---|---|---|
 | `boot.robot` | real | RN-01: secuencia R → G → B (cada color en solitario 150–500 ms), todo apagado, banner `casa_inteligente v…` y `ready` en ≤ 3 s virtuales (REQ-001-01, REQ-001-08). RN-02: LEDs apagados tras `ready`, TSI sin inicializar (reloj apagado, registros y P1_3 en reset) y tocar el pad sin efecto (REQ-001-08) |
+| `commands.robot` | fast | RN-20…RN-32: ocupación y LED (una habitación a la vez, nunca dos LEDs encendidos), espacios/tabuladores/mayúsculas y fines de línea `\r`, `\n`, `\r\n`, tildes UTF-8 byte a byte, errores en reposo, bloqueo en la ventana, `free` en reposo/ventana/sin ocupación/con argumentos, touch sin efecto, 100 caracteres seguidos y línea de 70 B, latencias ≤ 50 ms (REQ-001-02, -03, -05, -07…-10, NFR-001-1, -3, -4) |
+| `window_30s.robot` | real | RN-10: ventana de 30 s reales (`cuenta N` en N s ± 50 ms, separaciones 1000 ± 50 ms, deriva ≤ 100 ms, `listo` ≤ 10 ms tras `cuenta 30`, rechazo a 29,9 s, LED mantenido 5 s). RN-11: latencias ≤ 50 ms con el `.elf` real (REQ-001-04, -05, -06, NFR-001-2, -3) |
+
+Archivos de apoyo (no son suites): `common.resource` (palabras clave comunes: `Tiempo Virtual`,
+`LED En Instante`, `Solo Encendido`, `Respuesta`, `Silencio`…) y `sim_helpers.py` (se carga en
+el monitor de Renode: registra cada cambio de LED en orden exacto, para comprobar que nunca hay
+dos encendidos ni parpadeos, y envía bytes exactos a la RX del LPUART4). Para enviar texto se usa
+`Enviar`/`Enviar Bytes`, no `Write To Uart`: en Renode 1.17.1 ese keyword no llegó a entregar los
+bytes al firmware en las pruebas.
 
 Todas las suites miden en **tiempo virtual**: los testers de LED y de UART pausan la
 emulación justo en el evento (`pauseEmulation=true`) y se lee
