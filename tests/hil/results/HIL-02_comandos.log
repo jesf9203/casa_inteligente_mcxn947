@@ -1,0 +1,105 @@
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 6f 63 75 70 61 64 6f 0d --expect err uso: ocupado <cocina|sala|comedor>  port=COM6 baud=115200  host=2026-12-18 15:41:05
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.326812] >> ocupado\x0d
+[  0.331853] << err uso: ocupado <cocina|sala|comedor>
+    +5.0 ms  err uso: ocupado <cocina|sala|comedor>
+latencia de la primera respuesta (host, incluye USB/VCOM): 5.0 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 6f 63 75 70 61 64 6f 20 63 6f 63 69 6e 61 20 73 61 6c 61 0d --expect err uso: ocupado <cocina|sala|comedor>  port=COM6 baud=115200  host=2026-12-18 15:41:06
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.300585] >> ocupado cocina sala\x0d
+[  0.306333] << err uso: ocupado <cocina|sala|comedor>
+    +5.7 ms  err uso: ocupado <cocina|sala|comedor>
+latencia de la primera respuesta (host, incluye USB/VCOM): 5.7 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 6f 63 75 70 61 64 6f 20 67 61 72 61 6a 65 0d --expect err habitacion desconocida: garaje  port=COM6 baud=115200  host=2026-12-18 15:41:07
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.317801] >> ocupado garaje\x0d
+[  0.323388] << err habitacion desconocida: garaje
+    +5.6 ms  err habitacion desconocida: garaje
+latencia de la primera respuesta (host, incluye USB/VCOM): 5.6 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 6c 65 64 20 72 20 31 0d --expect err comando desconocido: led  port=COM6 baud=115200  host=2026-12-18 15:41:08
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.302723] >> led r 1\x0d
+[  0.307083] << err comando desconocido: led
+    +4.4 ms  err comando desconocido: led
+latencia de la primera respuesta (host, incluye USB/VCOM): 4.4 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 0d --expect-none  port=COM6 baud=115200  host=2026-12-18 15:41:10
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.320428] >> \x0d
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 6f 63 75 70 61 64 6f 20 63 6f 63 69 6e 61 0d --expect ok cocina --listen 0.5  port=COM6 baud=115200  host=2026-12-18 15:41:11
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.316755] >> ocupado cocina\x0d
+[  0.319297] << ok cocina
+    +2.5 ms  ok cocina
+latencia de la primera respuesta (host, incluye USB/VCOM): 2.5 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 66 72 65 65 0d --expect Liberado --ignore-cuenta  port=COM6 baud=115200  host=2026-12-18 15:41:12
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.320641] >> free\x0d
+[  0.322448] << Liberado
+    +1.8 ms  Liberado
+latencia de la primera respuesta (host, incluye USB/VCOM): 1.8 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 6f 63 75 70 61 64 6f 20 73 61 6c 61 0d --expect ok sala --listen 0.5  port=COM6 baud=115200  host=2026-12-18 15:41:13
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.309046] >> ocupado sala\x0d
+[  0.312056] << ok sala
+    +3.0 ms  ok sala
+latencia de la primera respuesta (host, incluye USB/VCOM): 3.0 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 66 72 65 65 0d --expect Liberado --ignore-cuenta  port=COM6 baud=115200  host=2026-12-18 15:41:14
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.333528] >> free\x0d
+[  0.335690] << Liberado
+    +2.2 ms  Liberado
+latencia de la primera respuesta (host, incluye USB/VCOM): 2.2 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 6f 63 75 70 61 64 6f 20 63 6f 6d 65 64 6f 72 0d --expect ok comedor --listen 0.5  port=COM6 baud=115200  host=2026-12-18 15:41:15
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.345634] >> ocupado comedor\x0d
+[  0.348897] << ok comedor
+    +3.3 ms  ok comedor
+latencia de la primera respuesta (host, incluye USB/VCOM): 3.3 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 6f 63 75 70 61 64 6f 20 73 61 6c 61 0d 6c 65 64 20 72 20 31 0d 66 72 65 65 20 63 6f 63 69 6e 61 0d 4f 43 55 50 41 44 4f 20 20 20 53 61 6c 61 20 20 0d 68 6f 6c 61 0d --ignore-cuenta --listen 1.0 --expect Error bloque inminente --expect Error bloque inminente --expect Error bloque inminente --expect Error bloque inminente --expect Error bloque inminente  port=COM6 baud=115200  host=2026-12-18 15:41:16
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.301639] >> ocupado sala\x0dled r 1\x0dfree cocina\x0dOCUPADO   Sala  \x0dhola\x0d
+[  0.305864] << Error bloque inminente
+[  0.307840] << Error bloque inminente
+[  0.309846] << Error bloque inminente
+[  0.311839] << Error bloque inminente
+[  0.313859] << Error bloque inminente
+[  0.369861] << cuenta 1
+    +4.2 ms  Error bloque inminente
+    +6.2 ms  Error bloque inminente
+    +8.2 ms  Error bloque inminente
+    +10.2 ms  Error bloque inminente
+    +12.2 ms  Error bloque inminente
+    +68.2 ms  cuenta 1
+latencia de la primera respuesta (host, incluye USB/VCOM): 4.2 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 66 72 65 65 0d --expect Liberado --ignore-cuenta  port=COM6 baud=115200  host=2026-12-18 15:41:17
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.301907] >> free\x0d
+[  0.303822] << Liberado
+    +1.9 ms  Liberado
+latencia de la primera respuesta (host, incluye USB/VCOM): 1.9 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 4f 43 55 50 41 44 4f 20 20 20 53 61 6c 61 20 20 0d --expect ok sala --listen 0.5  port=COM6 baud=115200  host=2026-12-18 15:41:19
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.342584] >> OCUPADO   Sala  \x0d
+[  0.346012] << ok sala
+    +3.4 ms  ok sala
+latencia de la primera respuesta (host, incluye USB/VCOM): 3.4 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log tests/hil/results/HIL-02_comandos.log send-hex 66 72 65 65 0d --expect Liberado --ignore-cuenta  port=COM6 baud=115200  host=2026-12-18 15:41:20
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.326181] >> free\x0d
+[  0.327712] << Liberado
+    +1.5 ms  Liberado
+latencia de la primera respuesta (host, incluye USB/VCOM): 1.5 ms
+RESULTADO send-hex: OK

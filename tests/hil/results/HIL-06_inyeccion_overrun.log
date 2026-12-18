@@ -1,0 +1,30 @@
+# inyeccion de overrun: J-Link halt 2,5 s mientras se envian 40 bytes; luego go
+# hil_console.py --port COM6 --log results/HIL-06_inyeccion_overrun.log send-hex 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a --no-drain --listen 3.0  port=COM6 baud=115200  host=2026-12-18 15:43:31
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.000244] >> zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+# hil_console.py --port COM6 --log results/HIL-06_inyeccion_overrun.log send-hex 0d --listen 0.5  port=COM6 baud=115200  host=2026-12-18 15:43:34
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.341115] >> \x0d
+[  0.344482] << err comando desconocido: zzzzzzzz
+    +3.4 ms  err comando desconocido: zzzzzzzz
+# hil_console.py --port COM6 --log results/HIL-06_inyeccion_overrun.log send-hex 66 72 65 65 0d --expect err sin ocupacion  port=COM6 baud=115200  host=2026-12-18 15:43:35
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.324766] >> free\x0d
+[  0.327850] << err sin ocupacion
+    +3.1 ms  err sin ocupacion
+latencia de la primera respuesta (host, incluye USB/VCOM): 3.1 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log results/HIL-06_inyeccion_overrun.log send-hex 6f 63 75 70 61 64 6f 20 73 61 6c 61 0d --expect ok sala --listen 0.3  port=COM6 baud=115200  host=2026-12-18 15:43:36
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.342607] >> ocupado sala\x0d
+[  0.345090] << ok sala
+    +2.5 ms  ok sala
+latencia de la primera respuesta (host, incluye USB/VCOM): 2.5 ms
+RESULTADO send-hex: OK
+# hil_console.py --port COM6 --log results/HIL-06_inyeccion_overrun.log send-hex 66 72 65 65 0d --ignore-cuenta --expect Liberado  port=COM6 baud=115200  host=2026-12-18 15:43:37
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.336360] >> free\x0d
+[  0.338325] << Liberado
+    +2.0 ms  Liberado
+latencia de la primera respuesta (host, incluye USB/VCOM): 2.0 ms
+RESULTADO send-hex: OK

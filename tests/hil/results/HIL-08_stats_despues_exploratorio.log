@@ -1,0 +1,71 @@
+SEGGER J-Link Commander V9.80 (Compiled Sep 23 2026 13:21:17)
+DLL version V9.80, compiled Sep 23 2026 13:20:16
+
+
+J-Link Command File read successfully.
+Processing script file...
+J-Link>mem32 0x200003ac 1
+J-Link connection not established yet but required for command.
+Connecting to J-Link ...O.K.
+Firmware: J-Link MCU-Link V1 compiled Jun  9 2026 09:58:34
+Hardware version: V1.00
+J-Link uptime (since boot): 0d 03h 06m 10s
+S/N: 1064963511
+USB speed mode: High speed (480 MBit/s)
+VTref=3.300V
+Target connection not established yet but required for command.
+Device "MCXN947_M33_0" selected.
+
+
+Connecting to target via SWD
+ConfigTargetSettings() start
+Set Coresight component base addresses.
+ConfigTargetSettings() end - Took 25us
+InitTarget() start
+DAP initialized successfully.
+  DMAP_REG_ID: DM-AP IDCODE detected: 0x002A0000
+  DHCSR: 0x01100000
+InitTarget() end - Took 2.96ms
+Found SW-DP with ID 0x6BA02477
+DPIDR: 0x6BA02477
+CoreSight SoC-400 or earlier
+AP map detection skipped. Manually configured AP map found.
+AP[0]: AHB-AP (IDR: Not set, ADDR: 0x00000000)
+AP[0]: Core found
+AP[0]: AHB-AP ROM base: 0xE00FE000
+CPUID register: 0x410FD214. Implementer code: 0x41 (ARM)
+Feature set: Mainline
+Cache: No cache
+Found Cortex-M33 r0p4, Little endian.
+FPUnit: 8 code (BP) slots and 0 literal slots
+Security extension: implemented
+Secure debug: enabled
+CoreSight components:
+ROMTbl[0] @ E00FE000
+[0][0]: E00FF000 CID B105100D PID 000BB4C9 ROM Table
+ROMTbl[1] @ E00FF000
+[1][0]: E000E000 CID B105900D PID 000BBD21 DEVARCH 47702A04 DEVTYPE 00 Cortex-M33
+[1][1]: E0001000 CID B105900D PID 000BBD21 DEVARCH 47701A02 DEVTYPE 00 DWT
+[1][2]: E0002000 CID B105900D PID 000BBD21 DEVARCH 47701A03 DEVTYPE 00 FPB
+[1][3]: E0000000 CID B105900D PID 000BBD21 DEVARCH 47701A01 DEVTYPE 43 ITM
+[1][5]: E0041000 CID B105900D PID 002BBD21 DEVARCH 47724A13 DEVTYPE 13 ETM
+[1][6]: E0042000 CID B105900D PID 000BBD21 DEVARCH 47701A14 DEVTYPE 14 CSS600-CTI
+[0][1]: E0040000 CID B105900D PID 000BBD21 DEVARCH 00000000 DEVTYPE 11 TPIU
+[0][2]: E0044000 CID B105900D PID 003BB908 DEVARCH 00000000 DEVTYPE 12 CSTF
+[0][3]: E0045000 CID B105900D PID 001BB961 DEVARCH 00000000 DEVTYPE 21 TMC
+Memory zones:
+  Zone: "Default" Description: Default access mode
+Cortex-M33 identified.
+200003AC = 0005F079 
+J-Link>mem32 0x20000080 1
+20000080 = 000008D0 
+J-Link>mem32 0x20000084 4
+20000084 = 00000000 00000000 00000000 00000000 
+J-Link>sleep 200
+Sleep(200)
+J-Link>mem32 0x200003ac 1
+200003AC = 0005F142 
+J-Link>q
+
+Script processing completed.
+
