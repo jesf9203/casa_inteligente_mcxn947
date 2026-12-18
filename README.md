@@ -10,6 +10,36 @@ comedor), cuenta 30 segundos por consola y, durante esa ventana, solo acepta `fr
 En desarrollo: hito H1 (plataforma, build y firmware "hola": secuencia de arranque R→G→B,
 banner `casa_inteligente v<versión>` y `ready` por la VCOM).
 
+## Compilar
+
+Requisitos: `arm-none-eabi-gcc` 14.2 (el toolchain file lo busca en `ARM_GCC_PATH`, en
+`%USERPROFILE%\.mcuxpressotools\arm-gnu-toolchain-14.2.rel1-mingw-w64-x86_64-arm-none-eabi\bin`
+o en el `PATH`), CMake >= 3.27 y Ninja.
+
+```sh
+cmake --preset debug   && cmake --build --preset debug     # build/debug
+cmake --preset release && cmake --build --preset release   # build/release
+```
+
+Cada build genera dos firmwares a partir de las mismas fuentes:
+
+| Archivo | `HOUSE_TICK_MS` | Uso |
+|---|---|---|
+| `casa_inteligente.elf` (+ `.hex`, `.bin`, `.map`) | 1000 | el que se flashea y se publica |
+| `casa_inteligente_fast.elf` | 100 (ventana de 3 s) | solo tests de Renode; no se publica |
+
+Al final de cada enlace, `cmake/check_size.cmake` comprueba el presupuesto de NFR-001-6
+(flash <= 32 KB, RAM estática `.data` + `.bss` <= 8 KB) y el build falla si se supera.
+
+El código propio compila con `-Wall -Wextra -Wshadow -Wundef -Wdouble-promotion -Werror`. El
+código de NXP se compila con `-Wall -Wextra` sin modificarlo; sus warnings conocidos se
+suprimen por archivo en `CMakeLists.txt`:
+
+| Archivo NXP | Supresión | Motivo |
+|---|---|---|
+| `sdk/device/fsl_clock.c` | `-Wno-old-style-declaration`, `-Wno-unused-parameter` | `static` después del tipo en tablas constantes; parámetro sin usar |
+| `sdk/drivers/fsl_lpuart.c` | `-Wno-unused-parameter` | parámetros sin usar en funciones de IRQ/handle |
+
 ## Plataforma (sdk/, startup/, linker/, board/)
 
 El repo incluye su propia copia de todo lo necesario para correr en la FRDM-MCXN947 (core 0)
