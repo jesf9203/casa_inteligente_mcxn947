@@ -184,6 +184,17 @@ jobs:
           cd build/renode-results
           "$RUNNER_TEMP/renode/renode-test" "$GITHUB_WORKSPACE"/renode/tests/*.robot
 
+      # Tabla por suite (boot, commands, window_30s). Falla si falta una suite.
+      - name: Renode summary per suite
+        if: always()
+        run: |
+          if [ -f build/renode-results/robot_output.xml ]; then
+            python scripts/robot_summary.py build/renode-results/robot_output.xml | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No se generó robot_output.xml" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
