@@ -1,13 +1,28 @@
 # FEAT-001: Casa inteligente: ocupación por UART con indicación en LED y bloqueo de 30 s
 
-> Estado: **Aprobado**. Las 13 preguntas abiertas (PA-1 a PA-13) están respondidas por el
-> usuario. Quedan supuestos no bloqueantes (S-3 a S-10) aceptados por defecto y revisables.
+> Estado: **Aprobado; en desarrollo** (H1 y H2 completados, H3 en curso). Las preguntas
+> PA-1 a PA-14 están respondidas por el usuario y las observaciones O-5, O-6, O-8 y O-10
+> del diseño están resueltas (ver "Registro de cambios y decisiones"). S-11 a S-13 están
+> confirmados por el usuario; quedan supuestos no bloqueantes (S-2 a S-8) aceptados por
+> defecto y revisables.
 >
-> **Ubicación definitiva:** este documento se redactó en `frdm_mcxn947_baremetal` porque el
-> repositorio de destino aún no existe. Cuando se cree el repositorio nuevo
-> `D:\MCU\casa_inteligente_mcxn947` (PA-10), este archivo y la entrada del backlog deben
-> **moverse** a `D:\MCU\casa_inteligente_mcxn947\docs\requirements\`. El PO no crea el
-> repositorio: lo crean el desarrollador de firmware, el tester y CI.
+> Diseño: [DES-001](../design/DES-001-casa-inteligente-ocupacion.md). Repositorio remoto:
+> https://github.com/jesf9203/casa_inteligente_mcxn947 (pre-release `v1.0.0-dev.2`).
+> Este documento vive solo en este repositorio desde T1.1 (se movió desde
+> `frdm_mcxn947_baremetal`).
+
+## Registro de cambios y decisiones
+
+| Fecha | ID | Decisión / cambio | Origen | Afecta a |
+|---|---|---|---|---|
+| 2026-12-18 | D-1 | **Versión del SDK**: se acepta documentar el origen como "mcux-sdk-ng posterior a 26.09.00" más una tabla de versiones por driver (p. ej. `fsl_lpuart` 2.3.5, posterior a la 2.3.4 de 26.09.00), sin un número de release único. Esto cumple REQ-001-11. | O-5 de DES-001; aceptado por el usuario ("Acepto los tres") | REQ-001-11, R-5 |
+| 2026-12-18 | D-2 | **Precisión con FRO_HF**: el núcleo a 48 MHz con FRO_HF es suficiente para NFR-001-2; **no** se activa la contingencia PLL0 desde el cristal (ADR-09). Medida preliminar en placa (H2): 29,98 s (−20 ms, −0,07 %, dentro de ± 100 ms). La decisión queda **condicionada** a que HIL-03 lo confirme formalmente (ver NFR-001-2). | O-6 de DES-001; aceptado por el usuario | NFR-001-2, REQ-001-04, R-7 |
+| 2026-12-18 | D-3 | **Escala de tiempo en Renode**: los criterios con duración ligada a la ventana (p. ej. "35 s sin `cuenta`" de REQ-001-09) se verifican en Renode a escala ×0,1 con `casa_inteligente_fast.elf` (tick de 100 ms; 35 s pasan a 3,5 s). Los 30 s reales se verifican en `window_30s.robot` (Renode, `.elf` real) y en HIL. Las latencias (≤ 50 ms) y la permanencia de LEDs **no** se escalan. Es un método de verificación aceptado. | O-10 de DES-001; aceptado por el usuario | REQ-001-04, REQ-001-05, REQ-001-09, REQ-001-12, R-2 |
+| 2026-12-18 | C-1 | Backlog: FEAT-001 pasa a "En desarrollo (H1 y H2 completados, H3 en curso)" con enlace a DES-001. | O-9 de DES-001 | `backlog.md` |
+| 2026-12-18 | C-2 | Se toma nota de la desviación de interfaz de H2 (campo `complete` en `line_reader_t`, ADR-10). No cambia ningún comportamiento observable ni requisito: ningún REQ se modifica. | O-11 de DES-001 | Ninguno (trazabilidad) |
+| 2026-12-18 | C-3 | Limpieza tras H1/H2: se retira la nota de ubicación provisional; S-9 y S-10 pasan a confirmados; R-4, R-5 y R-6 se cierran; R-1 y R-2 quedan mitigados por diseño; se añaden S-11 a S-13 (observaciones O-1, O-2 y O-7 del diseño) y la pregunta abierta PA-14 (licencia, O-8). | Revisión del PO | Supuestos y riesgos, Preguntas abiertas, DoD |
+| 2026-12-18 | D-4 | **Licencia del código propio**: BSD-3-Clause, coherente con los archivos NXP. `LICENSE` en la raíz del repo, titular jesf9203, año 2026, con una nota de que los archivos de terceros en `sdk/` conservan sus licencias (NXP BSD-3-Clause, Arm CMSIS Apache-2.0). Cierra PA-14. | PA-14 / O-8 de DES-001; elegido por el usuario | REQ-001-11, DoD |
+| 2026-12-18 | C-4 | S-11, S-12 y S-13 pasan de "revisables" a **confirmados por el usuario** ("Sí, confirma los tres supuestos"). No cambia ningún REQ. | Respuesta del usuario | Supuestos y riesgos |
 
 ## Petición original (cita textual)
 
@@ -61,6 +76,8 @@ y su propio build, tests y CI; la aplicación se escribe desde cero.
 | PA-11 | "Al ser proyecto nuevo deberas cargar los drivers de nxp startup, linker para el board y todo lo necesario para correr en la tarjeta" | REQ-001-11, Dependencias |
 | PA-12 | "Se cancela el contador y respondes Liberado" | REQ-001-09 |
 | PA-13 | "Free deberia solo funcionar si hay una ocupacion" | REQ-001-09 (mensaje de error: supuesto S-7) |
+| PA-14 | BSD-3-Clause (elección del usuario, 2026-12-18) | D-4, DoD |
+| S-11..S-13 | "Sí, confirma los tres supuestos" (2026-12-18) | Supuestos y riesgos (S-11, S-12, S-13), C-4 |
 
 ## Mapeo de habitaciones
 
@@ -107,8 +124,8 @@ err comando desconocido: hola
 - Descripción: el firmware `casa_inteligente` vive en un **repositorio git nuevo e
   independiente** en `D:\MCU\casa_inteligente_mcxn947` (nombre propuesto, supuesto S-9), para
   el core 0 del MCXN947. Al arrancar inicializa LPUART4 a 115200 8N1 y anuncia que está
-  listo. El repositorio `frdm_mcxn947_baremetal` no se modifica (salvo retirar este documento
-  cuando se mueva).
+  listo. El repositorio `frdm_mcxn947_baremetal` no se modifica (salvo la retirada de este
+  documento, ya hecha en T1.1).
 - Prioridad: Must
 - Criterios de aceptación:
   - Given la placa recién reseteada con el firmware `casa_inteligente`, When termina la
@@ -171,8 +188,12 @@ err comando desconocido: hola
     `cuenta 30` es ≤ 100 ms (el tiempo de transmisión de las líneas no se acumula).
   - Given `ok <hab>` en t = 0, When se envía `ocupado sala` en t = 29,9 s, Then se rechaza
     (REQ-001-05); When se envía después de recibir `listo`, Then se acepta.
-- Verificación: Unit test (lógica de la cuenta con tiempo inyectado) + Renode (tiempo virtual
-  entre líneas) + HIL con cronómetro (30 s ± 0,5 s observados).
+- Verificación: Unit test (lógica de la cuenta con tiempo inyectado) + Renode con el `.elf`
+  real (`window_30s.robot`, RN-10: 30 s reales de tiempo virtual, ± 50 ms por línea y ≤ 100 ms
+  de deriva) + HIL-03 con marcas de tiempo del host (`hil_console.py`) o cronómetro (30 s
+  ± 0,5 s observados; se registra además el error frente a ± 100 ms, D-2). Los escenarios
+  funcionales de Renode que solo necesitan recorrer la ventana usan el `.elf` fast a escala
+  ×0,1 (D-3).
 
 ### REQ-001-05: Bloqueo de comandos durante la ventana
 - Descripción: mientras la ventana está activa, toda línea no vacía que no sea el comando
@@ -194,7 +215,9 @@ err comando desconocido: hola
     responde nada.
   - Given la línea `listo` ya se recibió, When se envía `ocupado sala`, Then se acepta
     (`ok sala`) en ≤ 50 ms.
-- Verificación: Unit test (máquina de estados) + Renode.
+- Verificación: Unit test (máquina de estados) + Renode (`.elf` fast a escala ×0,1, D-3,
+  para el bloqueo; `.elf` real en `window_30s.robot` para el rechazo a 29,9 s y "no altera la
+  cadencia").
 
 ### REQ-001-06: Estado del LED al terminar la ventana
 - Descripción: el LED de la habitación **permanece encendido** al terminar la ventana; solo
@@ -266,7 +289,10 @@ err comando desconocido: hola
     `err uso: free` y el rojo sigue encendido.
   - Given una ventana activa de `cocina`, When se envía `free cocina`, Then responde
     `Error bloque inminente`, el rojo sigue encendido y el contador continúa.
-- Verificación: Unit test (máquina de estados) + Renode (LED Tester y UART) + HIL.
+- Verificación: Unit test (máquina de estados; "35 s" = 35 × `HOUSE_TICK_MS` con tick de
+  1000 ms, es decir 35 s de tiempo inyectado) + Renode (LED Tester y UART) con el `.elf` fast
+  a escala ×0,1 (D-3): "ninguna línea en los 35 s siguientes" se comprueba como 3,5 s
+  virtuales sin `cuenta` ni `listo` (RN-27); las latencias ≤ 50 ms no se escalan + HIL-05.
 
 ### REQ-001-10: Comparación sin mayúsculas ni tildes
 - Descripción: las palabras de los comandos (`ocupado`, `free`, `cocina`, `sala`, `comedor`)
@@ -305,8 +331,11 @@ err comando desconocido: hola
 - Criterios de aceptación:
   - Given el repo nuevo, When se revisa su árbol, Then contiene los directorios de
     plataforma (SDK/CMSIS, startup, linker, board) y cada archivo copiado de NXP conserva
-    su cabecera de licencia original (BSD-3-Clause) y el repo incluye la versión del SDK de
-    origen documentada en el README.
+    su cabecera de licencia original (BSD-3-Clause) y el README documenta la versión del SDK
+    de origen. Forma aceptada (D-1): "SDK MCUXpresso mcux-sdk-ng posterior a 26.09.00" más
+    una tabla con la versión de cada driver copiado (`fsl_clock`, `fsl_reset`, `fsl_common`,
+    `fsl_gpio`, `fsl_port`, `fsl_lpflexcomm`, `fsl_lpuart`) y las revisiones de los headers
+    del dispositivo; no se exige un número de release único.
   - Given el `.elf` generado, When se flashea en la FRDM-MCXN947 con el probe MCU-Link /
     J-Link, Then arranca desde reset sin depurador conectado y cumple REQ-001-01 y
     REQ-001-08.
@@ -327,8 +356,9 @@ err comando desconocido: hola
     estados reposo/ventana, contador y `free` (cada REQ-001-02..10 con al menos un test
     marcado con su ID).
   - Given el job de Renode, When termina, Then cubre arranque, ocupación, contador (al
-    menos un escenario con 30 s reales de tiempo simulado, ver R-2), bloqueo, `free` en
-    reposo/ventana/sin ocupación y touch sin efecto.
+    menos un escenario con 30 s reales de tiempo simulado: `window_30s.robot` con el `.elf`
+    real), bloqueo, `free` en reposo/ventana/sin ocupación y touch sin efecto. El resto de
+    escenarios puede usar el `.elf` fast a escala ×0,1 (D-3).
   - Given el job de Renode, When se prepara, Then obtiene la plataforma del simulador
     MCXN947_Visual_SIM en una versión fijada en el propio repo (no por ruta local a otro
     repositorio).
@@ -340,9 +370,16 @@ err comando desconocido: hola
   largas; el lazo sigue leyendo la UART. Tiempo máximo de una vuelta del lazo ≤ 5 ms
   (incluida la transmisión de una línea de ≤ 40 caracteres a 115200 baud, ≈ 3,5 ms). La
   secuencia de arranque (REQ-001-08) sí puede ser bloqueante porque ocurre antes de `ready`.
-- **NFR-001-2 Precisión de tiempo**: base de tiempo de 1 ms (por ejemplo SysTick a 1 kHz;
-  decisión del arquitecto). Duración total de la ventana 30 000 ms ± 100 ms; separación entre
-  líneas `cuenta` 1000 ms ± 50 ms.
+- **NFR-001-2 Precisión de tiempo**: base de tiempo de 1 ms (SysTick a 1 kHz desde el núcleo
+  a 48 MHz con FRO_HF, ADR-02 de DES-001). Duración total de la ventana 30 000 ms ± 100 ms;
+  separación entre líneas `cuenta` 1000 ms ± 50 ms. Verificación (D-2):
+  - Renode, `window_30s.robot` (tiempo virtual exacto): ± 50 ms por línea y ± 100 ms en
+    `cuenta 30`. Es la verificación formal de la tolerancia de ± 100 ms.
+  - HIL-03: criterio de paso 30 s ± 0,5 s (REQ-001-04) y se **registra** el error medido.
+    La decisión de no usar PLL0 se confirma si el error medido en HIL-03 está dentro de
+    ± 100 ms (preliminar de H2: −20 ms). Si queda fuera de ± 100 ms (aunque dentro de
+    ± 0,5 s), D-2 se reabre y el PO decide si se activa la contingencia PLL0 desde el cristal
+    de 24 MHz a 48 MHz (ADR-09).
 - **NFR-001-3 Latencia de respuesta**: ≤ 50 ms desde que llega el fin de línea hasta que
   sale el primer carácter de la respuesta y cambia el LED.
 - **NFR-001-4 Robustez de la UART**: no se pierde la capacidad de recibir aunque el operador
@@ -371,7 +408,7 @@ err comando desconocido: hola
 | LED verde (comedor) | P0_27 (GPIO0) | Salida, activo en bajo | No | n/a | Ninguno |
 | LED azul (sala) | P1_2 (GPIO1) | Salida, activo en bajo | No | n/a | Ninguno: el touch no se usa en este proyecto |
 | Consola | LPUART4 / FC4: RXD P1_8, TXD P1_9 (ALT2) | 115200 8N1 | No (sondeo) por defecto | FRO_12M (igual que la referencia) | Ninguno |
-| Base de tiempo | SysTick (propuesta) | 1 kHz | SysTick | Núcleo 48 MHz (FRO_HF) | Ninguno |
+| Base de tiempo | SysTick (ADR-02 de DES-001) | 1 kHz | SysTick, prioridad mínima (única IRQ) | Núcleo 48 MHz (FRO_HF; sin PLL0, D-2) | Ninguno |
 | Touch pad | P1_3, TSI0 canal 3 | **No se inicializa** | No | n/a | n/a |
 
 No se necesitan pines, instancias FlexComm, canales ni IRQ adicionales. Es un binario de otro
@@ -392,15 +429,15 @@ flashea uno u otro en la placa).
   `systick`, `periodic`, `console`, `i2c_bus`, `adc`, `button`, `shell`, `version`) ni
   `examples/periph_demo`: la aplicación se escribe desde cero (PA-6).
 - **Simulador MCXN947_Visual_SIM** (Renode): ya modela LPUART4, LEDs y TSI; el repo nuevo
-  lo consume en una versión fijada (como hace `sim.json` en este repo).
+  lo consume en una versión fijada: `sim.json` de este repo (v1.0.0 + SHA-256).
 - Probe MCU-Link / J-Link para el flasheo y la prueba HIL.
 
 Features previas requeridas: ninguna.
 
 ## Fuera de alcance
 
-- Cualquier cambio en `frdm_mcxn947_baremetal` (código, build, CI, tests), salvo retirar
-  este documento cuando se mueva al repo nuevo.
+- Cualquier cambio en `frdm_mcxn947_baremetal` (código, build, CI, tests), salvo la retirada
+  de este documento (hecha en T1.1).
 - Cambios en el simulador MCXN947_Visual_SIM (si hicieran falta, serían otra feature en ese
   repo).
 - Fuentes de ocupación distintas de la UART (sensores PIR, touch, botones, I2C).
@@ -433,59 +470,81 @@ Supuestos aceptados por defecto (no objetados por el usuario; revisables):
   el prefijo `err` del resto de errores en reposo.
 - **S-8**: `free` con argumentos: `err uso: free` en reposo y `Error bloque inminente` en la
   ventana; no cambia nada.
-- **S-9**: nombre y ruta del repo nuevo: `D:\MCU\casa_inteligente_mcxn947`; nombre del
-  firmware y del banner: `casa_inteligente`.
-- **S-10**: CI del repo nuevo en GitHub Actions con el mismo patrón que
-  `frdm_mcxn947_baremetal` (ramas `main`/`developer`, semantic-release, ramas protegidas);
-  la creación del repo remoto la decide CI/orquestador.
+- **S-9** (confirmado en H1): repo `D:\MCU\casa_inteligente_mcxn947`; firmware y banner
+  `casa_inteligente`.
+- **S-10** (confirmado en H1): repo remoto en GitHub
+  (https://github.com/jesf9203/casa_inteligente_mcxn947) con GitHub Actions, ramas
+  `main`/`developer` protegidas y semantic-release (pre-release `v1.0.0-dev.2` publicado).
+Supuestos confirmados por el usuario el 2026-12-18 ("Sí, confirma los tres supuestos", C-4):
+
+- **S-11** (O-1 de DES-001; confirmado por el usuario): en `err comando desconocido: <x>` y
+  `err habitacion desconocida: <x>` se repite la palabra normalizada truncada a 32 bytes. Una
+  línea de más de 64 B es inválida aunque su exceso sean solo espacios (p. ej. `free` + 70
+  espacios), y si sus primeros 64 B son blancos no hay respuesta, como con una línea vacía.
+- **S-12** (O-2 de DES-001; confirmado por el usuario): la placa **no** hace eco de lo
+  tecleado; el operador activa el eco local del terminal (se documenta en el README). Pedir
+  eco sería un cambio de requisito.
+- **S-13** (O-7 de DES-001; confirmado por el usuario): por encima de NFR-001-4 (ráfagas
+  mayores que la capacidad de la UART), las respuestas pueden retrasarse por la
+  contrapresión y, si el búfer RX de 256 B se llena, se descartan bytes de entrada (la línea
+  afectada queda inválida). Nunca se bloquea el firmware ni se pierde una línea
+  `cuenta`/`listo`. Comportamiento documentado, no un defecto.
 
 Riesgos:
 
-- **R-1 (desbordamiento de RX)**: si la UART se lee por sondeo y el lazo tarda al imprimir,
-  el LPUART puede marcar overrun y dejar de entregar datos hasta limpiar el flag. NFR-001-4
-  existe para detectarlo; el arquitecto decide FIFO, limpieza del flag o IRQ de RX.
-- **R-2 (tests Renode de 30 s)**: cada escenario consume ≥ 30 s de tiempo simulado y puede
-  alargar el job de Renode. Mitigación: duración configurable en compilación solo para
-  tests, verificando los 30 s reales al menos en un escenario (REQ-001-12).
-- **R-4 (alcance de la primera iteración)**: montar el repo desde cero (plataforma, build,
-  Unity, Renode, CI) además de la aplicación amplía la iteración. Mitigación: ordenar el
-  trabajo en hitos dentro de la feature: (1) plataforma + build + LED/UART "hola" en placa
-  y Renode con CI verde; (2) lógica de aplicación con unit tests; (3) tests Renode
-  completos y HIL. Si el hito 1 supera una iteración, el PO propone dividirlo en una FEAT
-  de plataforma aparte.
-- **R-5 (licencias y versión del SDK)**: los archivos NXP copiados deben conservar sus
-  cabeceras de licencia y la versión de origen; mezclar archivos de versiones distintas del
-  SDK puede dar errores sutiles. Mitigación: copiar todo de una misma versión y documentarla
-  (REQ-001-11).
-- **R-6 (documentos en dos repos)**: hasta que se mueva este documento al repo nuevo, existe
-  riesgo de editar copias divergentes. Mitigación: al crear el repo, mover (no copiar) el
-  documento y la entrada del backlog en el mismo cambio.
+- **R-1 (desbordamiento de RX)**: mitigado en el diseño (DES-001 ADR-01: sondeo sin bloqueo
+  con búferes en RAM y limpieza explícita del flag de overrun). Renode no simula el overrun
+  real (RK-1 del diseño), así que la verificación efectiva es HIL-06 + HIL-08 en H3.
+- **R-2 (tests Renode de 30 s)**: mitigado (D-3): `.elf` fast con tick de 100 ms para los
+  escenarios funcionales y una sola suite con 30 s reales (`window_30s.robot`). El job de
+  Renode tardaba ~1 min en H1; límite del job 15 min.
+- **R-4 (alcance de la primera iteración)**: **cerrado**. El trabajo se ordenó en tres hitos
+  dentro de la feature; H1 (plataforma, build, CI) y H2 (lógica y unit tests) se completaron
+  sin necesidad de dividir la FEAT.
+- **R-5 (licencias y versión del SDK)**: **cerrado** por D-1. Todos los archivos NXP salen de
+  una misma fuente (commit de referencia único, ADR-05), conservan BSD-3-Clause y la versión
+  está documentada en el README con la forma aceptada.
+- **R-6 (documentos en dos repos)**: **cerrado**. T1.1 movió el documento y el backlog; ya no
+  existen en `frdm_mcxn947_baremetal`.
+- **R-7 (exactitud de FRO_HF en placa)**: el oscilador interno podría no garantizar
+  ± 100 ms en 30 s (0,33 %); su tolerancia no se confirmó en el datasheet. Probabilidad baja
+  (preliminar −20 ms). Mitigación: D-2 condicionada a HIL-03; contingencia PLL0 (ADR-09).
 
 (El antiguo R-3, alcance de "desde cero" sin SDK, queda eliminado: PA-11 confirma que se
 usan los drivers NXP.)
 
 ## Preguntas abiertas
 
-Ninguna bloqueante. PA-1 a PA-13 respondidas (ver tabla de trazabilidad). Los supuestos
-S-3 a S-10 pueden revisarse en cualquier momento sin bloquear el diseño.
+Ninguna. PA-1 a PA-14 respondidas (ver tabla de trazabilidad); O-5, O-6, O-8 y O-10 del
+diseño resueltas con D-1, D-2, D-4 y D-3. S-11 a S-13 confirmados por el usuario (C-4).
+Los supuestos S-2 a S-8 siguen aceptados por defecto y pueden revisarse sin bloquear el
+desarrollo.
+
+- ~~PA-14 (licencia del código propio, O-8 de DES-001)~~: **cerrada** (2026-12-18). El
+  usuario eligió BSD-3-Clause; ver D-4.
 
 ## Definition of Done
 
 - [x] Preguntas abiertas PA-1 a PA-13 respondidas y documento aprobado
-- [ ] Repo nuevo `D:\MCU\casa_inteligente_mcxn947` creado con plataforma propia (REQ-001-11)
-      y compilando desde un clone limpio sin depender de `frdm_mcxn947_baremetal`
-- [ ] Este documento y su entrada del backlog movidos a
+- [x] Observaciones O-5, O-6 y O-10 del diseño resueltas (D-1, D-2, D-3; D-2 condicionada a
+      HIL-03)
+- [x] Repo nuevo `D:\MCU\casa_inteligente_mcxn947` creado con plataforma propia (REQ-001-11)
+      y compilando desde un clone limpio sin depender de `frdm_mcxn947_baremetal` (H1, CI-01)
+- [x] Este documento y su entrada del backlog movidos a
       `D:\MCU\casa_inteligente_mcxn947\docs\requirements\` y retirados de
-      `frdm_mcxn947_baremetal`
+      `frdm_mcxn947_baremetal` (T1.1)
 - [ ] Criterios de aceptación verificados con el método indicado (unit, Renode, HIL)
-- [ ] Unit tests de la lógica (normalización, parser, máquina de estados, contador, `free`)
-      añadidos y pasando en el CI del repo nuevo
+- [x] Unit tests de la lógica (normalización, parser, máquina de estados, contador, `free`)
+      añadidos y pasando en el CI del repo nuevo (H2, CI-02 exige REQ-001-02..10)
 - [ ] Tests Renode del repo nuevo (arranque, ocupación, contador, bloqueo, `free` en
       reposo/ventana/sin ocupación, touch sin efecto) añadidos y pasando en su CI
 - [ ] Pipeline de CI propio del repo nuevo (build + unit + Renode) en verde en `main`
 - [ ] Prueba HIL manual en la placa: secuencia de arranque, los 3 colores, bloqueo con
       `Error bloque inminente`, `free` dentro y fuera de la ventana (`Liberado`), `free` sin
-      ocupación (`err sin ocupacion`), 30 s ± 0,5 s
+      ocupación (`err sin ocupacion`), 30 s ± 0,5 s, con el error medido de la ventana
+      registrado frente a ± 100 ms para confirmar D-2 (HIL-001)
 - [ ] README del repo nuevo: cómo compilar, flashear, correr tests, versión del SDK NXP y
       protocolo de consola
+- [ ] `LICENSE` (BSD-3-Clause, D-4) presente en la raíz y mencionado en el README, incluida
+      la nota de que los archivos de terceros en `sdk/` conservan sus licencias
 - [ ] Sin warnings de compilación

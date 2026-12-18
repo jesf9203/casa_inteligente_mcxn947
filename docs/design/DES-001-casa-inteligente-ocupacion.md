@@ -1,10 +1,15 @@
 # DES-001: Casa inteligente: ocupación por UART, LED y ventana de 30 s (implementa FEAT-001)
 
-> Estado: **Propuesto** (pendiente de revisión por el orquestador/PO).
+> Estado: **En implementación**: H1 y H2 completados y mergeados en `developer` (PR #1 y
+> PR #2, CI verde, probados en placa); H3 pendiente.
 > Requerimientos: `docs/requirements/FEAT-001-casa-inteligente-ocupacion.md` (Aprobado).
-> Ubicación provisional: `frdm_mcxn947_baremetal/docs/design/`. En la tarea T1.1 este
-> documento se **mueve** (no se copia) junto con `docs/requirements/` al repo nuevo
-> `D:\MCU\casa_inteligente_mcxn947\docs\design\` (R-6).
+
+### Notas de cambio
+
+| Versión | Cambio |
+|---|---|
+| r1 | Diseño original (propuesto). |
+| r2 (cierre de H2) | `line_reader_t` gana el campo `bool complete` (desviación aprobada, ADR-10; la API no cambia). Se documentan decisiones de implementación dentro del contrato (`line_reader`, `house`). Se definen los IDs CI-01…CI-07 y los casos RN-10…RN-32. Estado de H1/H2 y revisión de las tareas de H3. Se retiran las notas de ubicación provisional: el documento vive en este repo desde T1.1. |
 
 ## Resumen
 
@@ -54,7 +59,7 @@ casa_inteligente_mcxn947/
 │   ├── set-version.sh          copia sin cambios
 │   ├── build-release.sh        copia; NAME="casa_inteligente"
 │   ├── check_req_tags.sh       NUEVO: cada REQ_001_02..REQ_001_10 aparece en tests/*.c
-│   └── check_repo_hygiene.sh   NUEVO: sin rutas externas, sin TSI, sin NVIC_EnableIRQ en código propio
+│   └── check_repo_hygiene.sh   NUEVO: CI-04 (sin rutas externas), CI-05 (sin TSI), CI-06 (sin EnableIRQ, pendiente T3.3)
 ├── sdk/                        subconjunto del SDK MCUXpresso (ver tabla), cabeceras de licencia intactas
 ├── startup/
 │   ├── startup_mcxn947.c       copia sin cambios (vectores + Reset_Handler)
@@ -86,7 +91,9 @@ casa_inteligente_mcxn947/
 │   ├── CMakeLists.txt
 │   ├── test_byte_ring.c  test_text_norm.c  test_line_reader.c
 │   ├── test_rooms.c      test_command.c    test_house.c
-│   └── hil/HIL-001.md          checklist de la prueba en placa (+ hil_console.py opcional)
+│   └── hil/                    (se crea en T3.4)
+│       ├── HIL-001.md              checklist y resultados de la prueba en placa
+│       └── hil_console.py          envío de bytes y marcas de tiempo del host (pyserial)
 ├── renode/
 │   ├── README.md               adaptado de referencia
 │   ├── run_tests.ps1           adaptado (comprueba casa_inteligente.elf y casa_inteligente_fast.elf)
@@ -95,7 +102,7 @@ casa_inteligente_mcxn947/
 │       ├── window_30s.robot    .elf real: ventana de 30 s con tiempos
 │       └── commands.robot      .elf fast: comandos, LEDs, bloqueo, free, touch, robustez
 ├── docs/
-│   ├── requirements/           FEAT-001 + backlog (movidos desde frdm_mcxn947_baremetal)
+│   ├── requirements/           FEAT-001 + backlog
 │   └── design/                 este documento
 ├── .github/workflows/
 │   ├── ci.yml                  unit-tests, build, renode-tests, release (adaptado)
@@ -312,14 +319,17 @@ typedef struct {
     uint8_t len;          /* bytes válidos en buf */
     bool    overflow;     /* llegó más de LINE_READER_MAX_LEN bytes */
     bool    last_was_cr;  /* para tratar "\r\n" como un único fin de línea */
+    bool    complete;     /* la línea en buf está terminada: el próximo feed empieza otra (ADR-10) */
 } line_reader_t;
 
 void line_reader_init(line_reader_t *lr);
 
 /* Procesa un byte recibido.
+ *  - Si complete == true (la llamada anterior entregó una línea), primero vacía
+ *    la línea (len = 0, overflow = false, complete = false) y después procesa el byte.
  *  - '\r': fin de línea.
  *  - '\n': fin de línea, salvo justo después de '\r' (se ignora).
- *  - 0x00: se descarta.
+ *  - 0x00: se descarta y NO altera last_was_cr: "\r\0\n" es un único fin de línea.
  *  - Otro byte: se añade si cabe; si no, overflow = true (sin desbordar buf).
  * Si devuelve LINE_READY o LINE_TOO_LONG, la línea queda disponible con
  * line_reader_line() hasta la siguiente llamada a line_reader_feed(), que
@@ -331,8 +341,15 @@ line_status_t line_reader_feed(line_reader_t *lr, uint8_t byte);
 const char *line_reader_line(const line_reader_t *lr, size_t *len);
 ```
 
-Nota: la secuencia `\n\r` cuenta como dos fines de línea (el segundo genera una línea vacía,
-que no tiene respuesta).
+Notas:
+
+- La secuencia `\n\r` cuenta como dos fines de línea (el segundo genera una línea vacía, que
+  no tiene respuesta).
+- Un `0x00` entre `\r` y `\n` es transparente: `\r\0\n` produce una sola línea (decisión de
+  implementación de H2, dentro del contrato "0x00 se descarta").
+- `complete` es estado interno: el llamador solo usa `line_reader_init`, `line_reader_feed`
+  y `line_reader_line`. El campo existe porque con `len`/`overflow`/`last_was_cr` no se podía
+  distinguir "línea terminada y ya entregada" de "línea en curso" (ADR-10).
 
 ### `src/app/command.h`
 
@@ -432,8 +449,24 @@ void house_on_command(house_t *h, const command_t *cmd, uint32_t now_ms);
 
 house_state_t house_state(const house_t *h);
 room_t        house_room(const house_t *h);
+/* Líneas "cuenta" emitidas en la ventana actual o en la última terminada:
+ * 0 tras house_init, al aceptar "ocupado" y tras "Liberado"; se queda en
+ * HOUSE_WINDOW_TICKS tras "listo" hasta el siguiente "ocupado" o "free". */
 uint8_t       house_count(const house_t *h);
 ```
+
+Decisiones de implementación de H2 (dentro del contrato):
+
+- `house.c` valida en compilación con `_Static_assert`: `HOUSE_WINDOW_TICKS` en 1..255 (cabe en
+  `count`), `HOUSE_TICK_MS >= 1` y `HOUSE_TICK_MS * HOUSE_WINDOW_TICKS <= 0x7FFFFFFF` (la
+  ventana cabe en la aritmética modular de 32 bits). Un valor inválido de `-DHOUSE_TICK_MS`
+  rompe el build, no el comportamiento.
+- `CMD_OCUPADO` con `room == ROOM_NONE` (no lo produce `command_parse`, pero el tipo lo permite)
+  se trata en reposo como `CMD_ERR_OCUPADO_USAGE`: responde `err uso: ocupado <cocina|sala|comedor>`
+  sin cambiar estado ni LED. En ventana responde `Error bloque inminente`, como cualquier otro
+  comando que no sea `free`.
+- Los textos con argumento se construyen en un búfer acotado a `HOUSE_LINE_MAX` y el argumento
+  se acota a `CMD_ARG_MAX` aunque no llegue terminado en NUL.
 
 Textos exactos que emite `house` (y solo `house`):
 
@@ -640,14 +673,14 @@ stateDiagram-v2
 | IDLE_EMPTY | `CMD_OCUPADO` r | `show_room(r)`; `ok <r>`; `room=r`; `start=now`; `count=0` | WINDOW |
 | IDLE_OCCUPIED | `CMD_OCUPADO` r (igual o distinta) | ídem (si `r == room`, el LED sigue encendido sin parpadeo) | WINDOW |
 | IDLE_EMPTY | `CMD_FREE` | `err sin ocupacion` | IDLE_EMPTY |
-| IDLE_OCCUPIED | `CMD_FREE` | `show_room(ROOM_NONE)`; `room=NONE`; `Liberado` | IDLE_EMPTY |
-| IDLE_* | `CMD_ERR_OCUPADO_USAGE` | `err uso: ocupado <cocina|sala|comedor>` | el mismo |
+| IDLE_OCCUPIED | `CMD_FREE` | `show_room(ROOM_NONE)`; `room=NONE`; `count=0`; `Liberado` | IDLE_EMPTY |
+| IDLE_* | `CMD_ERR_OCUPADO_USAGE`, o `CMD_OCUPADO` con `room == ROOM_NONE` (defensivo) | `err uso: ocupado <cocina|sala|comedor>` | el mismo |
 | IDLE_* | `CMD_ERR_UNKNOWN_ROOM` x | `err habitacion desconocida: <x>` | el mismo |
 | IDLE_* | `CMD_ERR_FREE_USAGE` | `err uso: free` | el mismo |
 | IDLE_* | `CMD_ERR_UNKNOWN_CMD` x | `err comando desconocido: <x>` | el mismo |
 | WINDOW | tick con `now-start >= (count+1)*TICK`, `count+1 < 30` | `count++`; `cuenta <count>` (se repite si vencieron varios plazos) | WINDOW |
-| WINDOW | tick con plazo 30 vencido | `cuenta 30`; `listo` (seguidas) | IDLE_OCCUPIED |
-| WINDOW | `CMD_FREE` | `show_room(ROOM_NONE)`; `room=NONE`; `Liberado`; `count` y `start` se descartan | IDLE_EMPTY |
+| WINDOW | tick con plazo 30 vencido | `cuenta 30`; `listo` (seguidas); `count` se queda en 30 | IDLE_OCCUPIED |
+| WINDOW | `CMD_FREE` | `show_room(ROOM_NONE)`; `room=NONE`; `count=0`; `Liberado`; `start` se descarta | IDLE_EMPTY |
 | WINDOW | `CMD_OCUPADO`, `CMD_ERR_*`, incluida `CMD_ERR_FREE_USAGE` y las líneas > 64 B | `Error bloque inminente`; el estado, el LED y la cuenta no cambian; nada queda en cola | WINDOW |
 
 En el orden de las acciones, el LED cambia **antes** de encolar el texto. Las dos cosas ocurren
@@ -665,8 +698,9 @@ en la misma vuelta del lazo.
 **IRQ habilitadas**: solo SysTick, con la prioridad mínima (`SysTick_Config` usa
 `(1 << __NVIC_PRIO_BITS) - 1`). No se llama a `NVIC_EnableIRQ` en código propio ni a
 `LPUART_TransferCreateHandle` (la única función de los drivers copiados que habilita la IRQ
-de FC4). Esto cumple NFR-001-6 sin excepciones. `scripts/check_repo_hygiene.sh` lo verifica
-buscando `EnableIRQ` en `src/` y `board/`.
+de FC4). Esto cumple NFR-001-6 sin excepciones. Lo verificará CI-06 en
+`scripts/check_repo_hygiene.sh` (buscar `EnableIRQ` y `TransferCreateHandle` en `src/` y
+`board/`). En H1/H2 no se implementó esa comprobación; se añade en T3.3.
 
 ### Por qué el sondeo es suficiente (R-1)
 
@@ -857,26 +891,30 @@ entorno (NFR-001-8).
   `test_house_tick100` (el mismo `test_house.c` con `-DHOUSE_TICK_MS=100U`; los tests
   expresan los tiempos como múltiplos de `HOUSE_TICK_MS`).
 - Convención de nombres: `test_REQ_001_05_rejects_ocupado_in_window`, etc.
-  `scripts/check_req_tags.sh` falla si falta alguno de `REQ_001_02` … `REQ_001_10` en
-  `tests/*.c` (REQ-001-12).
+  `scripts/check_req_tags.sh` (CI-02) exige REQ-001-02..10: falla si falta la definición de
+  alguna función `test_REQ_001_NN_*` en `tests/*.c` (REQ-001-12). REQ-001-01, -11 y -12 no se
+  exigen ahí porque se verifican en Renode, revisión y CI.
 
 ### CI (`.github/workflows/ci.yml`)
 
 | Job | Pasos | Falla si |
 |---|---|---|
 | `unit-tests` | Ninja; configurar con `-DTESTS_SANITIZE=ON`; build; `ctest` (JUnit); `scripts/check_req_tags.sh`; resumen | algún test o la comprobación de etiquetas falla |
-| `build` | toolchain 14.2.Rel1; presets debug y release con el log capturado (`tee`); `! grep -q "warning:" build.log`; `check_size` (POST_BUILD); `scripts/check_repo_hygiene.sh`; `arm-none-eabi-nm build/*/casa_inteligente*.elf \| grep -i tsi` vacío; resumen de tamaños; artefacto `firmware-casa_inteligente` con `build/debug/casa_inteligente{,_fast}.elf`, y `.bin/.hex/.map` de debug y release | warnings, tamaño, rutas externas, TSI o IRQ extra |
-| `renode-tests` (needs build) | Renode 1.17.1 (caché + SHA-256), Python 3.12, `cmake -P cmake/get_sim.cmake`, `renode-test renode/tests/*.robot` con `SIM_DIR`/`SIM_ELF_DIR`; `timeout-minutes: 20`; resumen + artefacto | cualquier caso falla |
+| `build` | toolchain 14.2.Rel1; presets debug y release con el log capturado (`tee`); `grep 'warning:'` sobre los dos logs; `check_size` (POST_BUILD); `scripts/check_repo_hygiene.sh <los 4 .elf>` (CI-04, CI-05 y, tras T3.3, CI-06); resumen de tamaños; artefacto `firmware-casa_inteligente` con `.elf/.bin/.hex/.map` de `casa_inteligente` y `casa_inteligente_fast.elf`, de debug y release | warnings, tamaño, rutas externas, TSI o IRQ extra |
+| `renode-tests` (needs build) | descarga el artefacto del job `build` (mismos `.elf`); Renode 1.17.1 (caché + SHA-256), Python 3.12, `cmake -P cmake/get_sim.cmake`, `renode-test renode/tests/*.robot` con `SIM_DIR`/`SIM_ELF_DIR=build/debug`; `timeout-minutes: 15`; artefacto `renode-test-results` | cualquier caso falla |
 | `release` (needs los tres) | igual que la referencia (semantic-release; `build-release.sh` publica solo `casa_inteligente`) | — |
 
-`scripts/check_repo_hygiene.sh` (bash, CI Linux):
+#### Comprobaciones de CI (IDs usados en la matriz)
 
-1. `grep -rEn 'frdm_mcxn947_baremetal|[A-Za-z]:[\\/]+MCU' CMakeLists.txt CMakePresets.json
-   cmake src board startup linker tests renode/tests` → debe estar vacío. Comprueba NFR-001-8
-   y REQ-001-01.
-2. `ls sdk/drivers | grep -i tsi` y `grep -rn -i 'tsi' src board CMakeLists.txt` → vacíos
-   (REQ-001-08).
-3. `grep -rn 'EnableIRQ' src board` → vacío (NFR-001-6).
+| ID | Dónde | Qué comprueba | Cubre |
+|---|---|---|---|
+| CI-01 | job `build` | el firmware compila desde un checkout limpio del repo en un runner que **no** tiene `frdm_mcxn947_baremetal` ni ningún otro repo de `D:\MCU` | REQ-001-01, REQ-001-12, NFR-001-8 |
+| CI-02 | job `unit-tests` | `scripts/check_req_tags.sh`: cada `REQ-001-02` … `REQ-001-10` tiene al menos una **definición** de función `test_REQ_001_NN_*` en `tests/*.c` (las menciones en comentarios no cuentan) | REQ-001-12 |
+| CI-03 | job `build` | ningún `warning:` en los logs de debug y release | NFR-001-7 |
+| CI-04 | `scripts/check_repo_hygiene.sh` | `git grep -i -E '[A-Za-z]:[\\/]+MCU|frdm_mcxn947_baremetal|TestMCXN947_Zephyr_LED'` sobre todos los archivos versionados salvo `docs/` y el propio script → vacío (sin rutas externas) | REQ-001-01, NFR-001-8 |
+| CI-05 | `scripts/check_repo_hygiene.sh` | sin `fsl_tsi*` en el árbol versionado; sin `tsi` (sin distinguir mayúsculas) en `src/`, `board/` ni `CMakeLists.txt`; y sin símbolos `*tsi*` en los 4 ELF (`arm-none-eabi-nm`), **salvo** los `*_IRQHandler`: el startup de NXP, copiado sin cambios, define `TSI_*_IRQHandler` como alias weak de la tabla de vectores (excepción decidida por el orquestador en H1) | REQ-001-08 |
+| CI-06 | `scripts/check_repo_hygiene.sh` (**pendiente, T3.3**) | `git grep -n -E 'EnableIRQ|TransferCreateHandle' -- src board` → vacío (ninguna IRQ además de SysTick) | NFR-001-6 |
+| CI-07 | POST_BUILD de cada `.elf` | `cmake/check_size.cmake`: flash ≤ 32 KB y `.data` + `.bss` ≤ 8 KB | NFR-001-6 |
 
 ## Estrategia de pruebas
 
@@ -894,8 +932,8 @@ entorno (NFR-001-8).
    separación 1000 ± 50 ms, deriva en `cuenta 30` ≤ 100 ms, rechazo a 29,9 s, `listo` y LED
    mantenido 5 s. Así se cumple el requisito de "al menos un escenario con 30 s reales de
    tiempo simulado" (REQ-001-12).
-4. **HIL** con cronómetro y, opcionalmente, `tests/hil/hil_console.py` (pyserial, marcas de
-   tiempo del host) para el 30 s ± 0,5 s en placa.
+4. **HIL** con `tests/hil/hil_console.py` (pyserial, marcas de tiempo del host; T3.4) para el
+   30 s ± 0,5 s en placa. En H2 ya se midió 29,98 s desde el PC.
 
 ### Integración con MCXN947_Visual_SIM
 
@@ -921,13 +959,54 @@ entorno (NFR-001-8).
   - Silencio: `Should Not Be On Uart  cuenta  timeout=<s>`.
   - LEDs: `Create LED Tester`, `Assert LED State` y `Assert And Hold LED State` para "se
     mantiene N s".
-  - Tiempos: usar la marca de **tiempo virtual** que devuelve `Wait For Line On Uart`
-    (campo `timestamp` del resultado; confirmar unidades en Renode 1.17.1) o
-    `machine ElapsedVirtualTime`. Nunca medir con el reloj del host. Para enviar algo a
-    29,9 s: tras `cuenta 29`, `pause` → `emulation RunFor "0.9"` → escribir → `start`.
-  - Si el job de Renode tarda demasiado (la CPU simulada no duerme, RK-2), se puede añadir tras
+  - Tiempos (patrón validado en `boot.robot` con Renode 1.17.1, cierra RK-6): las esperas
+    (`Wait For Line On Uart`, `Wait For Next Line On Uart`, `Assert LED State`) se llaman con
+    `pauseEmulation=true`, de modo que la emulación queda detenida justo en el evento, y
+    luego se lee el reloj virtual con la palabra clave `Tiempo Virtual` (analiza
+    `machine GetTimeSourceInfo`, campo `Elapsed Virtual Time`). Nunca medir con el reloj del
+    host. Las suites nuevas **copian** las palabras clave `Tiempo Virtual`, `LED En Instante`,
+    `Solo Encendido`, `Todos Apagados` y `Pasar El Arranque` de `boot.robot` (o las mueven a
+    `renode/tests/common.resource` si las usan tres suites; decisión del test-engineer, sin
+    cambiar su semántica).
+  - Enviar algo en un instante exacto: con la emulación en pausa tras el evento de
+    referencia, `Execute Command  emulation RunFor "<s>"` y después escribir. Ejemplo para
+    29,9 s: pausa en `cuenta 29` → `RunFor "0.9"` → enviar `ocupado sala`.
+  - El modelo de LED del simulador arranca **encendido** (pin a 0 en reset, activo en bajo)
+    hasta que `leds_init()` configura los pines: no comprobar LEDs antes de haber pasado el
+    arranque (`Pasar El Arranque`).
+  - Silencio: además de `Should Not Be On Uart`, comprobar con `Tiempo Virtual` antes y después
+    que la ventana de silencio duró de verdad lo pedido (guarda de RN-02 en `boot.robot`).
+  - Si el job de Renode supera 10 min (la CPU simulada no duerme, RK-2), añadir tras
     `Crear Placa` `Execute Command  cpu PerformanceInMips 48`. Así se ejecutan menos
-    instrucciones por segundo virtual, sin afectar a SysTick ni a la UART simulada.
+    instrucciones por segundo virtual, sin afectar a SysTick ni a la UART simulada. Con los
+    datos de H1/H2 (job de ~1 min con `boot.robot` de ~35 s) no se espera necesitarlo.
+
+### Casos Renode (RN)
+
+Escala del `.elf` fast: 1 "tick" = 100 ms; la ventana dura 3 s y "35 s sin `cuenta`" pasa a
+3,5 s. Las latencias (≤ 50 ms) y la permanencia de LEDs **no** se escalan. "Envío" = línea
+terminada en `\r` salvo que se indique otra cosa.
+
+| ID | Suite / `.elf` | Escenario y criterio de paso | REQ/NFR |
+|---|---|---|---|
+| RN-01, RN-01b, RN-01c, RN-02 | `boot.robot` / real | ya implementados en H1 (secuencia R→G→B, banner, `ready`, TSI sin inicializar, toque sin efecto en reposo vacío) | REQ-001-01, -08 |
+| RN-10 | `window_30s.robot` / real | `ocupado sala` → `ok sala` (t0 = instante de `ok`). 30 líneas `cuenta 1..30` exactas (regex `^cuenta N$`), en orden, sin otras líneas en medio; `cuenta N` en t0 + N s ± 50 ms; separaciones 1000 ± 50 ms; `cuenta 30` en t0 + 30 s ± 100 ms; la siguiente línea es `listo` y llega ≤ 10 ms después. Durante la ventana: pausa en `cuenta 29`, `RunFor "0.9"`, `ocupado comedor` → `Error bloque inminente`, azul sigue encendido y la cadencia no cambia. Tras `listo`: azul encendido y mantenido 5 s (`Assert And Hold LED State`), sin nuevas líneas; después `ocupado sala` → `ok sala` | REQ-001-04, -05, -06, NFR-001-2 |
+| RN-11 | `window_30s.robot` / real | latencia en el `.elf` real: para `ok`, `Error bloque inminente`, `Liberado` y `err comando desconocido: x`, (instante de la respuesta − instante de envío) ≤ 50 ms; el cambio de LED, con `Assert LED State timeout=0.05` | NFR-001-3 |
+| RN-20 | `commands.robot` / fast | `ocupado cocina` → `ok cocina` ≤ 50 ms; rojo on, verde y azul off (`Solo Encendido`) | REQ-001-02, -03 |
+| RN-21 | fast | `OCUPADO   Sala  ` → `ok sala`; tras `listo`, `Ocupado\tCOMEDOR` → `ok comedor`; tras `listo`, `ocupado cocina` con fin `\n` y con `\r\n` → `ok cocina` en cada caso, sin líneas vacías extra de respuesta | REQ-001-02 |
+| RN-22 | fast | byte a byte (`WriteChar`): `ocupado s` `C3 A1` `la` → `ok sala`; tras `listo`, `OCUPADO COC` `C3 8D` `NA` → `ok cocina`; tras `listo`, `fr` `C3 A9 C3 A9` → `Liberado` y LEDs off; `ocupado sal` `E1` → `err habitacion desconocida: ` seguido del byte tal cual (comprobar solo el prefijo), sin cambio de LEDs | REQ-001-10 |
+| RN-23 | fast | en reposo vacío: `ocupado`, `ocupado cocina sala` → `err uso: ocupado <cocina|sala|comedor>`; `ocupado garaje` → `err habitacion desconocida: garaje`; `led r 1` → `err comando desconocido: led`; `PING` → `err comando desconocido: ping`; línea vacía y `   ` → ninguna línea en 0,5 s; los tres LEDs siguen apagados | REQ-001-02, -07 |
+| RN-24 | fast | `ocupado sala`, esperar `listo`, `ocupado comedor`: azul off y verde on, rojo off, y en ningún muestreo hay dos LEDs encendidos (muestrear cada 1 ms durante 50 ms como RN-01c); esperar `listo`, `ocupado comedor` → `ok comedor`, verde sigue encendido (`Assert And Hold LED State true` 0,2 s) y la siguiente línea es `cuenta 1` | REQ-001-03 |
+| RN-25 | fast | con ventana de `cocina`: `ocupado sala`, `hola`, `ocupado`, `xyz`, `ocupado comedor` seguidos → 5 líneas `^Error bloque inminente$`; línea vacía → nada; las `cuenta` siguen sin saltos; tras `listo` solo rojo encendido y ninguna línea extra en 0,5 s; luego `ocupado sala` → `ok sala` | REQ-001-05, NFR-001-1 |
+| RN-26 | fast | reposo con `comedor` ocupado (tras `listo`): `free` → `Liberado` ≤ 50 ms y los tres LEDs off ≤ 50 ms | REQ-001-09 |
+| RN-27 | fast | ventana de `cocina`, pausa en `cuenta 12`: `FREE` → `Liberado`, rojo off; ninguna línea `cuenta`/`listo` en 3,5 s; `ocupado sala` → `ok sala` y la siguiente línea es `cuenta 1` | REQ-001-09 |
+| RN-28 | fast | tras el arranque: `Free` → `err sin ocupacion`, LEDs sin cambio; `ocupado sala`, `listo`, `free` → `Liberado`, `free` → `err sin ocupacion` | REQ-001-09 |
+| RN-29 | fast | reposo con `cocina` (tras `listo`): `free cocina` → `err uso: free`, rojo sigue; nueva ventana de `cocina`: `free cocina` → `Error bloque inminente`, rojo sigue y la cuenta continúa | REQ-001-09 |
+| RN-30 | fast | reposo con `cocina` ocupada (tras `listo`): `tsi0 Touch 3 true` → ninguna línea en 1 s (con guarda de duración) y rojo mantenido 1 s; soltar; repetir el toque durante una ventana: la cadencia de `cuenta` no cambia | REQ-001-08 |
+| RN-31 | fast | en ventana: 100 caracteres `a` + `\r` en un único `Write To Uart`/bucle de `WriteChar` → exactamente un `Error bloque inminente`; tras `listo`, `ocupado sala` → `ok sala`. En reposo: línea de 70 B (`abcdefghij` × 7) → `err comando desconocido: ` + los primeros 32 caracteres de la 1.ª palabra | NFR-001-4 |
+| RN-32 | fast | latencia ≤ 50 ms (como RN-11) para `ok`, `Error bloque inminente`, `Liberado`, `err sin ocupacion`, `err uso: free` | NFR-001-3 |
+
+Todos los casos terminan con `Terminar Prueba` (incluye `Comprobar Relojes`).
 
 ### Matriz de trazabilidad
 
@@ -946,7 +1025,7 @@ Tipos: **UT** unit (PC), **RN** Renode (fast = `casa_inteligente_fast.elf`, real
 | | REV + HIL | `leds_show_only` apaga antes de encender; HIL-02 los 3 colores |
 | REQ-001-04 contador 30 s | UT | `test_house` `REQ_001_04_*`: `cuenta k` exactamente en `k*TICK`, nada en `k*TICK-1`, 30 líneas + `listo` en la misma llamada, recuperación de varios plazos, desborde de `uint32_t`, rechazo en 29 900 ms y aceptación tras `listo`; `test_house_tick100` |
 | | RN real | RN-10 `window_30s.robot`: 30 líneas en orden, `cuenta N` en N s ± 50 ms, separaciones 1000 ± 50 ms, deriva ≤ 100 ms, `listo` inmediato |
-| | HIL | HIL-03: 30 s ± 0,5 s con cronómetro o `hil_console.py` |
+| | HIL | HIL-03: 30 s ± 0,5 s con `hil_console.py` (marcas del host) o cronómetro. Medida preliminar de H2: 29,98 s desde el PC |
 | REQ-001-05 bloqueo | UT | `test_house` `REQ_001_05_*`: texto exacto (22 caracteres), LED y `count` sin cambios, 5 comandos → 5 errores sin efectos posteriores, línea vacía sin respuesta, línea > 64 B → error |
 | | RN fast | RN-25; RN-10 (real) para "no altera la cadencia" |
 | REQ-001-06 LED tras la ventana | UT | `test_house` `REQ_001_06_led_kept_after_listo` (ninguna llamada a `show_room` al emitir `listo`) |
@@ -957,7 +1036,7 @@ Tipos: **UT** unit (PC), **RN** Renode (fast = `casa_inteligente_fast.elf`, real
 | REQ-001-08 arranque y touch | UT | `test_rooms` `REQ_001_08_boot_sequence_order_and_timing` (R, G, B; 150 ≤ on_ms ≤ 500; total + banner ≤ 3 s) |
 | | RN real | RN-01 (R → G → B, cada uno entre 150 y 500 ms, luego todos apagados, luego el banner), RN-02 (LEDs apagados hasta el primer reporte) |
 | | RN fast | RN-30: con cocina ocupada en reposo, `tsi0 Touch 3 true` → 1 s sin líneas y LEDs sin cambio |
-| | CI | CI-05: `fsl_tsi*` ausente del árbol, ningún símbolo `*tsi*` en el ELF, `tsi` ausente de `src`/`board` |
+| | CI | CI-05: `fsl_tsi*` ausente del árbol, `tsi` ausente de `src/`, `board/` y `CMakeLists.txt`, ningún símbolo `*tsi*` en los ELF salvo los `*_IRQHandler` weak del startup |
 | | HIL | HIL-04: secuencia visible; tocar el pad no hace nada |
 | REQ-001-09 `free` | UT | `test_command` `REQ_001_09_*` (`free`, `FREE`, `  free  `, `free cocina`); `test_house` `REQ_001_09_*`: reposo con ocupación → `Liberado` + `show_room(NONE)`; en ventana → `Liberado`, sin más `cuenta`/`listo` aunque pasen 35×TICK, `ocupado sala` posterior → `cuenta 1`; sin ocupación → `err sin ocupacion`; doble `free`; `free cocina` en reposo → `err uso: free` y en ventana → `Error bloque inminente` |
 | | RN fast | RN-26, RN-27, RN-28, RN-29 |
@@ -966,7 +1045,7 @@ Tipos: **UT** unit (PC), **RN** Renode (fast = `casa_inteligente_fast.elf`, real
 | | RN fast | RN-22 (envío byte a byte) |
 | REQ-001-11 plataforma propia | REV | REV-01: árbol con `sdk/`, `startup/`, `linker/`, `board/`; cabeceras BSD-3 intactas; versión del SDK en el README; nada copiado de `src/` ni `examples/` |
 | | HIL | HIL-01: flasheo y arranque en frío sin depurador |
-| REQ-001-12 build, tests y CI | CI | pipeline con `unit-tests`, `build`, `renode-tests`; `check_req_tags.sh`; `get_sim.cmake` con `sim.json`; verde en `main` |
+| REQ-001-12 build, tests y CI | CI | pipeline con `unit-tests`, `build`, `renode-tests`; CI-01; CI-02 `check_req_tags.sh`; `get_sim.cmake` con `sim.json`; verde en `main` |
 | NFR-001-1 superloop ≤ 5 ms | REV + HIL | sin esperas fuera del arranque (REV-02); HIL-08: `g_loop_max_cycles` / 48 ≤ 300 µs tras una sesión con pegado de texto |
 | | RN fast | indirecto: RN-31 y RN-25 (la recepción sigue durante la ventana) |
 | NFR-001-2 precisión | UT | `test_house` (plazos absolutos, sin acumulación) |
@@ -977,22 +1056,43 @@ Tipos: **UT** unit (PC), **RN** Renode (fast = `casa_inteligente_fast.elf`, real
 | | RN fast | RN-31: 100 caracteres seguidos + `\r` en ventana → un `Error bloque inminente`; tras `listo`, `ocupado sala` → `ok sala`; línea de 70 B en reposo → `err comando desconocido: ...` |
 | | HIL | HIL-06: pegar 100 caracteres (y un bloque de 300) durante la ventana con el terminal real; la placa sigue respondiendo y `rx_overrun` no deja la consola sorda. **Solo en HIL** se ejerce el overrun real (RK-1) |
 | NFR-001-5 testeabilidad | CI + REV | `tests/` compila `src/app` y `src/lib` con el gcc del host (no se puede incluir el SDK); tiempo inyectado en `house` |
-| NFR-001-6 recursos e IRQ | CI | `check_size.cmake` (≤ 32 KB / ≤ 8 KB) en debug y release; `check_repo_hygiene.sh` sin `EnableIRQ` |
-| NFR-001-7 sin warnings | CI | `-Werror` en código propio + `grep warning:` en el log del job `build` |
-| NFR-001-8 autocontención | CI | checkout limpio en un runner sin otros repos; `check_repo_hygiene.sh`; Unity y el simulador fijados por hash |
+| NFR-001-6 recursos e IRQ | CI | CI-07 `check_size.cmake` (≤ 32 KB / ≤ 8 KB) en debug y release; CI-06 sin `EnableIRQ` (pendiente, T3.3) |
+| NFR-001-7 sin warnings | CI | `-Werror` en código propio + CI-03 (`grep warning:` en los logs del job `build`) |
+| NFR-001-8 autocontención | CI | CI-01 (checkout limpio en un runner sin otros repos); CI-04; Unity y el simulador fijados por hash |
 
-Casos HIL (checklist `tests/hil/HIL-001.md`, lo ejecuta test-engineer en H3):
+Casos HIL (checklist `tests/hil/HIL-001.md`, lo ejecuta test-engineer en H3).
+
+Entorno HIL usado en H1/H2 (se documenta en `HIL-001.md`):
+
+- Probe: MCU-Link de la placa con firmware J-Link, J-Link Software **V9.80**. Flasheo con
+  J-Link Commander (`JLink.exe -device MCXN947_M33_0 -if SWD -speed 4000 -autoconnect 1
+  -CommandFile <script>` con `loadfile <hex>`, `r`, `g`, `qc`; el nombre de dispositivo, el
+  mismo que en H1/H2). Se flashea el `casa_inteligente.hex` de **release** del artefacto de
+  CI del commit probado (o del release `-dev.N`) y se anota el banner.
+- Consola: VCOM del MCU-Link en **COM6**, 115200 8N1, sin control de flujo, eco local activado
+  en el terminal (O-2).
+- Envío de bytes no ASCII (tildes, Latin-1): **no** escribir tildes literales en scripts de
+  PowerShell: PowerShell 5.1 lee los `.ps1` sin BOM como ANSI (Windows-1252) y envía bytes
+  distintos de los esperados. Regla: los scripts HIL son ASCII puro y construyen los bytes
+  explícitamente (`[byte[]](0x6F,…,0xC3,0xA1,…,0x0D)` o
+  `[Text.Encoding]::UTF8.GetBytes("s" + [char]0x00E1 + "la")` en PowerShell; `b"s\xc3\xa1la\r"`
+  en Python). Se recomienda `tests/hil/hil_console.py` (pyserial, Python 3) para HIL-03, HIL-06
+  y HIL-07.
+- Lectura de variables de diagnóstico sin parar el núcleo: dirección con
+  `arm-none-eabi-nm <elf> | grep -E 'g_loop_max_cycles|s_stats'` (`s_stats` es el
+  `console_stats_t` estático de `console.c`) y `mem32 <dir> 1` / `mem32 <dir> 4` en J-Link
+  Commander con el firmware en marcha.
 
 | ID | Qué |
 |---|---|
-| HIL-01 | flashear (`LinkServer` o J-Link), desconectar el depurador, power-cycle: secuencia R/G/B, banner `casa_inteligente v…`, `ready` ≤ 3 s |
+| HIL-01 | flashear con J-Link, cerrar la sesión de J-Link (ninguna sesión de depuración activa; el MCU-Link sigue conectado como VCOM), power-cycle por USB con el terminal abierto en COM6: secuencia R/G/B, banner `casa_inteligente v…`, `ready` ≤ 3 s |
 | HIL-02 | `ocupado cocina/sala/comedor`: color correcto, un solo LED |
-| HIL-03 | ventana completa: 30 s ± 0,5 s, LED mantenido 5 s tras `listo` |
+| HIL-03 | ventana completa: intervalo entre la recepción de `ok <hab>` y la de `cuenta 30` = 30 s ± 0,5 s (marcas de `hil_console.py`; anotar también el error frente a ± 100 ms, O-6); LED mantenido 5 s tras `listo` |
 | HIL-04 | tocar el pad en reposo y en ventana: sin efecto |
 | HIL-05 | `free` en reposo, en ventana (cuenta 12) y sin ocupación; `free cocina` |
 | HIL-06 | pegar 100 y 300 caracteres durante la ventana; después, `ocupado sala` tras `listo` → `ok sala` |
 | HIL-07 | `ocupado sála` desde un terminal UTF-8 (por ejemplo, Tera Term o PuTTY en UTF-8) |
-| HIL-08 | leer `g_loop_max_cycles` y `console_stats` con el depurador tras HIL-06 |
+| HIL-08 | tras HIL-06, leer con `mem32` `g_loop_max_cycles` (÷ 48 = µs; objetivo ≤ 300 µs) y `s_stats` (`rx_overrun`, `rx_errors`, `rx_dropped`, `tx_dropped`) y anotarlos |
 
 ## Decisiones (ADR)
 
@@ -1082,6 +1182,20 @@ Casos HIL (checklist `tests/hil/HIL-001.md`, lo ejecuta test-engineer en H3):
   frecuencia Renode sigue siendo válido; antes hay que verificar que el simulador modela el
   lock del PLL.
 
+### ADR-10: campo `complete` en `line_reader_t` (desviación de H2)
+
+- **Contexto**: el contrato de `line_reader_feed` dice que, tras devolver `LINE_READY` o
+  `LINE_TOO_LONG`, la línea sigue disponible hasta el siguiente `feed`, que empieza una línea
+  nueva. Con los campos de r1 (`buf`, `len`, `overflow`, `last_was_cr`) el siguiente `feed` no
+  puede saber si la línea ya se entregó (por ejemplo, una línea vacía entregada tiene el mismo
+  estado que una línea recién empezada, y una `LINE_TOO_LONG` entregada tiene `overflow` activo).
+- **Opciones**: (a) vaciar el búfer al entregar la línea, lo que rompe `line_reader_line()`;
+  (b) devolver la línea por copia, cambiando la API; (c) un indicador `complete`.
+- **Decisión**: (c), propuesta por firmware-dev en T2.1 y aceptada. La API pública y el
+  comportamiento observable no cambian; `sizeof(line_reader_t)` crece 1 byte.
+- **Consecuencias**: `test_line_reader` cubre la entrega seguida de un byte nuevo (línea
+  normal, vacía y demasiado larga). Ningún llamador debe leer ni escribir `complete`.
+
 ## Plan de implementación
 
 Responsables: **firmware-dev** (plataforma, build y firmware), **test-engineer** (unit tests,
@@ -1097,10 +1211,20 @@ dependencia mutua de un mismo hito pueden ir en paralelo.
 | T1.3 | firmware-dev | `CMakeLists.txt`, `CMakePresets.json`, `VERSION`, `cmake/check_size.cmake`; `src/drv/{tick,leds,console}`, `src/lib/byte_ring`, `src/fault.c`, `src/version.c`, `src/app/{led_color.h,boot_sequence}`, `src/main.c` "hola": secuencia, banner, `ready` y superloop con `console_service()` (sin comandos aún) | REQ-001-01, -08, NFR-001-6/-7 | `cmake --preset debug/release` compila sin warnings; tamaños dentro del presupuesto; en la placa: secuencia + banner + `ready` |
 | T1.4 | test-engineer | `tests/CMakeLists.txt` (Unity por URL + hash, `TESTS_SANITIZE`), `tests/test_byte_ring.c`, `tests/test_rooms.c` (solo `boot_sequence` en H1); `sim.json`, `cmake/get_sim.cmake`, `renode/run_tests.ps1`, `renode/README.md`, `renode/tests/boot.robot` (RN-01, RN-02) | REQ-001-01, -08, -12 | `ctest` verde; `run_tests.ps1 boot` verde en local |
 | T1.5 | CI | `.github/workflows/ci.yml` (4 jobs; grep de warnings; artefacto con los dos `.elf`), `pr-title.yml`, `.releaserc.json`, `package.json`, `package-lock.json`, `scripts/{set-version,build-release,check_repo_hygiene}.sh`; protección de `main`/`developer` con los checks `Unit tests`, `Build firmware` y `Renode tests (SIL)` | REQ-001-12, NFR-001-7/-8 | PR a `developer` con los 3 jobs en verde; el release `-dev.N` publica `casa_inteligente-v….elf` |
-| T1.6 | test-engineer | HIL de humo: flasheo, arranque en frío sin depurador (HIL-01) | REQ-001-11 | resultado anotado en `tests/hil/HIL-001.md` |
+| T1.6 | test-engineer | HIL de humo: flasheo, arranque en frío sin depurador (HIL-01) | REQ-001-11 | hecho en placa; la anotación en `tests/hil/HIL-001.md` pasa a T3.4 |
 
 **Salida H1**: CI verde en `developer` con el firmware "hola" y `boot.robot`. Si H1 supera una
 iteración, avisar al PO (R-4).
+
+**Estado H1: completado** (T1.1–T1.6, PR #1 mergeado en `developer`, CI verde). Notas:
+
+- El target `casa_inteligente_fast` se creó ya en T1.3 (adelantado de T2.4), y el artefacto
+  de CI lo incluye desde H1.
+- `boot.robot` (RN-01, RN-01b, RN-01c y tres casos RN-02) pasa en ~35 s; el job Renode completo
+  tarda ~1 min.
+- T1.6: el HIL de humo (HIL-01) se hizo en placa con J-Link, pero `tests/hil/HIL-001.md` no
+  existe todavía; T3.4 lo crea y anota ese resultado.
+- La comprobación CI-06 (sin `EnableIRQ`) no se incluyó en `check_repo_hygiene.sh`; pasa a T3.3.
 
 ### Hito 2: lógica de aplicación y unit tests
 
@@ -1109,21 +1233,36 @@ iteración, avisar al PO (R-4).
 | T2.1 | firmware-dev | `src/app/rooms`, `text_norm`, `line_reader`, `command` según las Interfaces | REQ-001-02, -07, -09, -10, NFR-001-4 | compila con `-Werror` en el host y en el target; sin includes del SDK |
 | T2.2 | firmware-dev | `src/app/house` (FSM, plazos absolutos, textos exactos, `HOUSE_TICK_MS`) | REQ-001-03..06, -09, NFR-001-2 | cumple la tabla de estados |
 | T2.3 | test-engineer | En paralelo a T2.1/T2.2, a partir de las Interfaces: `test_text_norm.c`, `test_line_reader.c`, `test_command.c`, `test_house.c` (+ target `test_house_tick100`), ampliar `test_rooms.c`; espías para `house_io_t`; nombres `test_REQ_001_xx_*` | REQ-001-02..10, NFR-001-2/-4/-5 | todos los casos de la matriz marcados UT pasan con ASan/UBSan |
-| T2.4 | firmware-dev | Integrar en `main.c`: adaptadores `house_io_t`, lectura de una línea por vuelta, contrapresión, `g_loop_max_cycles`; target `casa_inteligente_fast` | REQ-001-02..09, NFR-001-1/-3 | en placa: protocolo de ejemplo de la FEAT reproducido a mano |
+| T2.4 | firmware-dev | Integrar en `main.c`: adaptadores `house_io_t`, lectura de una línea por vuelta, contrapresión, `g_loop_max_cycles`; target `casa_inteligente_fast` (hecho en T1.3) | REQ-001-02..09, NFR-001-1/-3 | en placa: protocolo de ejemplo de la FEAT reproducido a mano |
 | T2.5 | CI | `scripts/check_req_tags.sh` en el job `unit-tests`; el job `build` sube `casa_inteligente_fast.elf` | REQ-001-12 | el pipeline falla si se borra un test etiquetado |
 
 **Salida H2**: los unit tests cubren REQ-001-02..10; CI verde.
+
+**Estado H2: completado** (T2.1–T2.5, PR #2 mergeado en `developer`, CI verde). Notas:
+
+- T2.1: desviación `line_reader_t.complete` (ADR-10) y `0x00` transparente para `\r\n`.
+- T2.2: `_Static_assert` sobre `HOUSE_TICK_MS`/`HOUSE_WINDOW_TICKS`, `CMD_OCUPADO` con
+  `ROOM_NONE` → error de uso, `house_count()` documentado (ver Interfaces).
+- T2.4: el target `casa_inteligente_fast` ya existía desde T1.3; T2.4 solo integró `main.c`.
+- T2.5: `check_req_tags.sh` (CI-02) exige REQ-001-02..10 y corre en el job `unit-tests`.
+- Prueba en placa: protocolo de la FEAT reproducido a mano por COM6 y ventana de 30 s medida
+  desde el PC en **29,98 s** (preliminar de HIL-03; la medida formal queda en T3.4).
 
 ### Hito 3: Renode completo, HIL y cierre
 
 | ID | Responsable | Tarea / archivos | Cubre | Terminado cuando |
 |---|---|---|---|---|
-| T3.1 | test-engineer | `renode/tests/commands.robot` (fast): RN-20…RN-32 | REQ-001-02, -03, -05, -07..10, NFR-001-3/-4 | verde en local y en CI |
-| T3.2 | test-engineer | `renode/tests/window_30s.robot` (real): RN-10, RN-11 con marcas de tiempo virtuales | REQ-001-04, -05, -06, NFR-001-2/-3 | verde; tiempo del job anotado en el PR |
-| T3.3 | CI | Ajustar `renode-tests` (`timeout-minutes: 20`, resumen por suite); si el job supera unos 10 min, aplicar `cpu PerformanceInMips` (RK-2) | REQ-001-12 | pipeline completo verde en `developer` |
-| T3.4 | test-engineer | `tests/hil/HIL-001.md` (checklist HIL-01..08) y opcional `tests/hil/hil_console.py` (pyserial); ejecutar en placa y anotar resultados, incluido el error medido de la ventana de 30 s | REQ-001-03, -04, -06, -08, -09, NFR-001-1/-2/-4 | todos los casos HIL anotados en OK; desvío de los 30 s registrado (O-6) |
-| T3.5 | firmware-dev | README final: compilar, flashear, unit, Renode, HIL, versión del SDK, protocolo de consola (incluido "activar el eco local del terminal", O-2) | DoD | revisado en el PR |
-| T3.6 | CI | PR `developer` → `main` y release estable `v1.0.0`; back-merge | DoD | pipeline verde en `main` |
+| T3.1 | test-engineer | `renode/tests/commands.robot` con `${BUILD_DIR}${/}casa_inteligente_fast.elf`: los casos RN-20…RN-32 de la tabla "Casos Renode", un `Test Case` por ID (el nombre empieza por el ID), con las pautas de la sección de integración (patrón `pauseEmulation=true` + `Tiempo Virtual`, regex anclada `^…$`, bytes no ASCII con `WriteChar`, guarda de duración en los silencios). Si `commands.robot` y `window_30s.robot` usan las mismas palabras clave que `boot.robot`, se pueden extraer a `renode/tests/common.resource` sin cambiar `boot.robot` de comportamiento | REQ-001-02, -03, -05, -07..10, NFR-001-1/-3/-4 | `.\renode\run_tests.ps1 commands` verde en local y job `renode-tests` verde; el PR anota el tiempo de host de la suite |
+| T3.2 | test-engineer | `renode/tests/window_30s.robot` con `${BUILD_DIR}${/}casa_inteligente.elf`: RN-10 y RN-11 según la tabla. Todos los tiempos se toman con la emulación en pausa en el evento y se calculan respecto al instante de `ok` | REQ-001-04, -05, -06, NFR-001-2/-3 | `.\renode\run_tests.ps1 window_30s` verde en local y en CI; el PR anota el tiempo de host de la suite y los valores medidos (separación mínima/máxima, deriva en `cuenta 30`) |
+| T3.3 | CI | (a) Añadir **CI-06** a `scripts/check_repo_hygiene.sh` (`git grep -n -E 'EnableIRQ|TransferCreateHandle' -- src board` vacío; mensaje `CI-06 OK`/`ERROR: CI-06`) y comprobar en local que falla si se añade una llamada de prueba. (b) Job `renode-tests`: mantener `timeout-minutes: 15`; añadir al `$GITHUB_STEP_SUMMARY` el resultado por suite (casos pasados/fallidos de `boot`, `commands`, `window_30s`, leídos de los XML de resultados de `renode-test`). (c) Solo si el job supera 10 min, `cpu PerformanceInMips 48` en las suites (RK-2), acordado con test-engineer. Puede empezar (a) en paralelo con T3.1/T3.2; (b) se cierra cuando estén las dos suites | NFR-001-6, REQ-001-12 | CI-06 activo en el job `build`; pipeline completo verde en `developer` con las tres suites; duración del job Renode anotada en el PR |
+| T3.4 | test-engineer | Crear `tests/hil/HIL-001.md` (entorno: placa, J-Link V9.80, COM6 a 115200, commit y banner probados; tabla HIL-01..08 con pasos, resultado esperado, resultado obtenido y OK/FALLO) y `tests/hil/hil_console.py` (Python 3 + pyserial, **fuente ASCII puro**, bytes no ASCII escritos como `\xNN`; argumentos `--port COM6 --baud 115200`; subcomandos `window <hab>` (envía `ocupado <hab>\r`, marca cada línea con `time.monotonic()`, informa `cuenta 30` − `ok`, separaciones mín/máx y veredicto ± 0,5 s y ± 0,1 s), `paste <n>` (n bytes `a` + `\r` de una vez), `send-hex "<bytes>"` (envía bytes en hexadecimal y muestra las respuestas)). Ejecutar HIL-01..08 con el `casa_inteligente.hex` de release del commit de `developer` que contiene T3.1–T3.3, y anotar también el humo de T1.6 y la medida preliminar de H2 (29,98 s) como antecedentes | REQ-001-03, -04, -06, -08, -09, -10, -11, NFR-001-1/-2/-4 | `HIL-001.md` con los 8 casos en OK (o FALLO con issue abierto), el error medido de la ventana (O-6) y los valores de `g_loop_max_cycles` y `s_stats` de HIL-08 |
+| T3.5 | firmware-dev | README final, secciones: compilar (presets), flashear con J-Link (comando de la sección HIL), consola (COM del VCOM, 115200 8N1, sin eco: activar el eco local, O-2), protocolo completo (comandos y textos exactos de la tabla de `house`, normalización de tildes, límite de 64 B, RK-7 NFD fuera de alcance), unit tests (`cmake -S tests …`, `TESTS_SANITIZE`), Renode (`renode\run_tests.ps1`, `.elf` fast con tick de 100 ms), HIL (enlace a `tests/hil/HIL-001.md` y la regla de bytes UTF-8 explícitos en PowerShell 5.1), versión del SDK (ya existe) y `-Wno-*` aplicados a archivos NXP, si los hay | DoD, REQ-001-11 | revisado y aprobado en el PR |
+| T3.6 | CI | Cuando T3.1–T3.5 estén en `developer` con CI verde, HIL-001 en OK y el PO haya respondido O-5, O-6 y O-10: PR `developer` → `main` (merge commit), release estable `v1.0.0` por semantic-release, back-merge `main` → `developer` | DoD, REQ-001-12 | pipeline verde en `main`; release `v1.0.0` publicado con `casa_inteligente-v1.0.0.elf` (sin el `.elf` fast); `developer` contiene `main` |
+
+Orden sugerido: T3.1, T3.2 y T3.3(a) en paralelo → T3.3(b) → T3.4 (necesita el firmware de
+`developer` tras T3.1–T3.3, aunque el firmware no cambia en H3 salvo que un test destape un
+defecto) y T3.5 en paralelo → T3.6. Si un caso RN o HIL destapa un defecto del firmware,
+firmware-dev lo corrige en un PR `fix:` aparte y la tarea de prueba se cierra con ese fix.
 
 ## Observaciones para el PO
 
@@ -1147,13 +1286,18 @@ iteración, avisar al PO (R-4).
   SDK MCUXpresso de la que salieron sus archivos (solo las revisiones de headers y drivers).
   T1.2 debe identificarla. Si no se puede, se documenta "copia de frdm_mcxn947_baremetal
   @121de47" con la tabla de versiones de los drivers. Pido al PO que confirme si eso basta
-  para REQ-001-11.
+  para REQ-001-11. **Actualización H1**: el README documenta el origen como SDK MCUXpresso
+  "next generation" (mcux-sdk-ng) **posterior a 26.09.00**, sin un número de release exacto,
+  más la tabla de versiones de los drivers. Sigue pendiente que el PO lo acepte (bloquea T3.6).
 - **O-6 (NFR-001-2 en placa)**: hay dos tolerancias distintas: NFR-001-2 pide 30 000 ms
   ± 100 ms (0,33 %) y la verificación HIL de REQ-001-04 pide 30 s ± 0,5 s (1,7 %). Con FRO_HF
   como reloj, la exactitud en placa depende del oscilador interno; no pude confirmar su
   tolerancia en el datasheet. Propuesta: verificar ± 100 ms en Renode (exacto) y ± 0,5 s en
   HIL, y registrar el error medido. Si el PO exige ± 100 ms **en placa**, se activa la
-  contingencia de ADR-09 (PLL0 desde el cristal de 24 MHz a 48 MHz).
+  contingencia de ADR-09 (PLL0 desde el cristal de 24 MHz a 48 MHz). **Actualización H2**: la
+  medida preliminar en placa fue 29,98 s (−20 ms, −0,07 %, con marcas del PC que incluyen la
+  latencia del USB/VCOM), dentro de ± 100 ms. Si HIL-03 (T3.4) lo confirma, propongo cerrar O-6
+  sin activar la contingencia.
 - **O-7 (abuso por encima de NFR-001-4)**: con ráfagas que superan la capacidad de la UART
   (por ejemplo, cientos de líneas cortas en una ventana), las respuestas se retrasan por la
   contrapresión. Si el anillo RX de 256 B se llena, se descartan bytes de entrada (la línea
@@ -1162,19 +1306,28 @@ iteración, avisar al PO (R-4).
 - **O-8 (licencia del repo nuevo)**: la FEAT no fija la licencia del código propio. El repo de
   referencia no tiene `LICENSE` en la raíz. Los archivos NXP conservan BSD-3-Clause. Pendiente
   de decisión del PO/usuario. No bloquea.
-- **O-9 (backlog)**: al aprobarse este diseño, el PO puede pasar FEAT-001 a "En diseño" /
-  "En desarrollo" en el backlog. El diseño no modifica `docs/requirements/`.
+- **O-9 (backlog)**: con H1 y H2 mergeados, FEAT-001 debería figurar "En desarrollo" en el
+  backlog. El diseño no modifica `docs/requirements/`.
+- **O-10 (escala de tiempos en Renode)**: el criterio de REQ-001-09 "ninguna línea `cuenta` ni
+  `listo` en los 35 s siguientes" se verifica con 35 × `HOUSE_TICK_MS` en unit tests (35 s
+  reales con tick de 1000) y con 3,5 s en Renode con el `.elf` fast (RN-27); el único escenario
+  Renode con 30 s reales es `window_30s.robot`, como pide REQ-001-12. Pido al PO que confirme
+  que acepta esta escala para el resto de criterios con duración (bloquea T3.6, no T3.1).
+- **O-11 (desviación de interfaz en H2)**: `line_reader_t` tiene un campo más (ADR-10). No
+  cambia ningún comportamiento ni requisito; se informa por trazabilidad.
 
 ## Riesgos
 
 | ID | Riesgo | Prob. | Impacto | Mitigación |
 |---|---|---|---|---|
 | RK-1 | El modelo `NXP_LPUART` de Renode no simula el overrun ni el tiempo real de los bytes: NFR-001-4 y R-1 no se ejercitan de verdad en SIL | alta | medio | HIL-06 obligatorio (pegar 100 y 300 caracteres) y lectura de `console_stats` (HIL-08); unit tests de `line_reader` y `byte_ring` con ASan |
-| RK-2 | La CPU simulada no duerme (sin `__WFI`), así que la suite de 30 s reales puede tardar varios minutos de host en CI | media | bajo | una sola suite con el `.elf` real; `cpu PerformanceInMips 48` si hace falta; `timeout-minutes: 20` |
-| RK-3 | Exactitud de FRO_HF insuficiente para ± 100 ms en placa | media | medio | O-6; medir en HIL-03; contingencia PLL0 desde el cristal (ADR-09) |
+| RK-2 | La CPU simulada no duerme (sin `__WFI`), así que la suite de 30 s reales puede tardar varios minutos de host en CI | baja | bajo | datos de H1: `boot.robot` ~35 s y job ~1 min; una sola suite con el `.elf` real; `cpu PerformanceInMips 48` si el job supera 10 min; `timeout-minutes: 15` |
+| RK-3 | Exactitud de FRO_HF insuficiente para ± 100 ms en placa | baja | medio | medida preliminar de H2: 29,98 s; confirmar en HIL-03; contingencia PLL0 desde el cristal (ADR-09) |
 | RK-4 | Los drivers NXP dan warnings con `-Wextra` y el job `build` falla | media | bajo | `-Wno-*` por archivo NXP, documentado; no se modifica el código de terceros |
 | RK-5 | Debug `-O0` cerca del límite de 32 KB | baja | bajo | sin stdio (ADR-06); si hiciera falta, Debug con `-Og` |
-| RK-6 | Semántica de `timestamp` y de los timeouts en tiempo virtual de las palabras clave de Renode 1.17.1 distinta de la supuesta | media | medio | T3.2 lo valida al principio con un caso piloto; alternativa: `machine ElapsedVirtualTime` |
+| RK-6 | Semántica de `timestamp` y de los timeouts en tiempo virtual de las palabras clave de Renode 1.17.1 distinta de la supuesta | **cerrado** | — | resuelto en H1: `pauseEmulation=true` + `machine GetTimeSourceInfo` (palabra clave `Tiempo Virtual` de `boot.robot`) |
 | RK-7 | Un terminal envía tildes en forma descompuesta (NFD: `a` + `CC 81`, típico de macOS) en lugar de `C3 A1` | baja | bajo | fuera de alcance (REQ-001-10 solo pide las secuencias precompuestas); documentar en el README |
 | RK-8 | `Default_Handler` de la startup copiada ejecuta `BKPT`: sin depurador, una excepción distinta de HardFault provoca lockup sin aviso | baja | bajo | `HardFault_Handler` propio con `fatal_error()`; el resto de excepciones no se habilita |
-| RK-9 | Documentos divergentes entre los dos repos antes de T1.1 (R-6) | media | bajo | T1.1 es la primera tarea y mueve los documentos en un único cambio |
+| RK-9 | Documentos divergentes entre los dos repos antes de T1.1 (R-6) | **cerrado** | — | T1.1 movió los documentos; este archivo vive solo en el repo nuevo |
+| RK-10 | Scripts HIL que envían bytes distintos de los esperados por la codificación (PowerShell 5.1 lee `.ps1` sin BOM como ANSI): falsos fallos de REQ-001-10 en placa | media | bajo | lección de H2: scripts HIL en ASCII puro con bytes explícitos; `hil_console.py` con `\xNN` (T3.4) |
+| RK-11 | La suite `commands.robot` (13 casos, varias ventanas de 3 s cada uno) alarga el job Renode más de lo previsto | baja | bajo | tiempo de host anotado en T3.1; si el job supera 10 min, RK-2; si hace falta, agrupar casos que compartan ventana |

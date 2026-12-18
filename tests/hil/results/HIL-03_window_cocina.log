@@ -1,0 +1,49 @@
+# hil_console.py --port COM6 --log results/HIL-03_window_cocina.log window cocina  port=COM6 baud=115200  host=2026-12-18 15:36:54
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.332564] >> ocupado cocina\x0d
+[  0.335938] << ok cocina
+latencia ok (host, incluye USB/VCOM): 3.4 ms
+[  1.334007] << cuenta 1
+[  2.333954] << cuenta 2
+[  3.333891] << cuenta 3
+[  4.332910] << cuenta 4
+[  5.332831] << cuenta 5
+[  6.332809] << cuenta 6
+[  7.332741] << cuenta 7
+[  8.331755] << cuenta 8
+[  9.331724] << cuenta 9
+[ 10.331682] << cuenta 10
+[ 11.330745] << cuenta 11
+[ 12.330641] << cuenta 12
+[ 13.330590] << cuenta 13
+[ 14.330581] << cuenta 14
+[ 15.329585] << cuenta 15
+[ 16.329484] << cuenta 16
+[ 17.329458] << cuenta 17
+[ 18.328505] << cuenta 18
+[ 19.328426] << cuenta 19
+[ 20.328387] << cuenta 20
+[ 21.327388] << cuenta 21
+[ 22.327305] << cuenta 22
+[ 23.327278] << cuenta 23
+[ 24.327229] << cuenta 24
+[ 25.326250] << cuenta 25
+[ 26.326202] << cuenta 26
+[ 27.326182] << cuenta 27
+[ 28.325190] << cuenta 28
+[ 29.325121] << cuenta 29
+[ 30.325073] << cuenta 30
+[ 30.326057] << listo
+
+=== HIL-03 resumen (window cocina) ===
+secuencia cuenta 1..30 completa y en orden: OK (recibidas 30)
+duracion ok -> cuenta 30 : 29.989135 s
+error frente a 30 s     : -10.9 ms (-0.036 %)
+veredicto +-0,5 s (REQ-001-04, criterio HIL): OK
+veredicto +-0,1 s (NFR-001-2, se registra para D-2): OK
+cuenta 30 -> listo      : 1.0 ms
+separaciones (ok->cuenta1 ... cuenta29->cuenta30): min 998.1 ms, max 1000.0 ms
+separaciones 1000 +- 50 ms (NFR-001-2, informativo en placa): OK
+peor desviacion de cuenta k frente a k s: cuenta 30 -10.9 ms
+lineas en los 5.0 s posteriores a listo: 0 (esperado 0; el LED lo observa la persona)
+RESULTADO HIL-03 (parte automatica): OK

@@ -1,0 +1,9 @@
+# hil_console.py --port COM6 --log tests/hil/results/HIL-01_reset_jlink.log listen 5 --expect-boot --exec "C:/Program Files/SEGGER/JLink_V980/JLink.exe" -USB 1064963511 -device MCXN947_M33_0 -if SWD -speed 4000 -autoconnect 1 -NoGui 1 -CommandFile tests/hil/jlink/reset_run.jlink  port=COM6 baud=115200  host=2026-12-18 15:44:40
+# reloj: time.perf_counter (monotonic con resolucion insuficiente)
+[  0.000003] exec: "C:/Program Files/SEGGER/JLink_V980/JLink.exe" -USB 1064963511 -device MCXN947_M33_0 -if SWD -speed 4000 -autoconnect 1 -NoGui 1 -CommandFile tests/hil/jlink/reset_run.jlink
+[  0.307443] exec terminado (rc=0, 307.4 ms)
+[  0.977117] << casa_inteligente v0.0.0-local
+[  0.978098] << ready
+banner 'casa_inteligente v0.0.0-local' y 'ready' recibidos (ready 1.0 ms tras el banner)
+reset -> 'ready': entre 670.7 ms (desde el fin del comando) y 978.1 ms (desde su inicio, cota superior conservadora); limite REQ-001-01: 3000 ms
+RESULTADO arranque (banner + ready): OK
